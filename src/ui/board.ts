@@ -31,7 +31,7 @@ export function createBoard(o: BoardOptions) {
     return `<li data-gang="${s.gang}" style="--c:${g.palette.primary};--n:${g.palette.neon}" class="${s.running ? "" : "idle"}" title="${esc(g.name)} · ${esc(g.provider)} · boss ${esc(g.boss)}">
       <b class="rk">${s.rank}</b><i class="em">${g.emblem}</i>
       <span class="nm"><strong>${esc(g.name)}</strong>${note}<em class="bar"><u style="width:${pct}%"></u></em></span>
-      <span class="nu"><b>${s.running}</b><small>on the job</small></span><span class="nu v"><b>${s.vcpu}</b><small>vCPU</small></span></li>`;
+      <span class="nu"><b>${s.running}</b><small>run</small></span><span class="nu v"><b>${s.vcpu}</b><small>vCPU</small></span></li>`;
   }
   function render() {
     const scores = computeGangScores(last, by);
