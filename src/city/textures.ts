@@ -25,19 +25,15 @@ export type Tile = [number, number, number, number];
 
 /** One sheet for permanent shop fronts and one reusable sheet for project signs. */
 export class Sheet {
-  private slots = new Map<string, Tile>();
+  private slots = new Map<string, { rect: Tile; key: string; index: number }>();
   readonly map = paint(2048, 2048, () => {});
 
   constructor(private columns = 4, private rows = 16) {}
 
-  clear() {
-    this.slots.clear();
-  }
-
-  tile(key: string, draw: (c: CanvasRenderingContext2D) => void): Tile {
-    const hit = this.slots.get(key);
-    if (hit) return hit;
-    const i = this.slots.size;
+  tile(key: string, draw: (c: CanvasRenderingContext2D) => void, slot = key): Tile {
+    const hit = this.slots.get(slot);
+    if (hit?.key === key) return hit.rect;
+    const i = hit?.index ?? this.slots.size;
     if (i >= this.rows * this.columns) throw new Error("City sign sheet is full");
     const c = (this.map.image as HTMLCanvasElement).getContext("2d")!;
     const w = Math.floor(2048 / this.columns), h = Math.floor(2048 / this.rows);
@@ -47,11 +43,11 @@ export class Sheet {
     c.clearRect(0, 0, 512, 128);
     draw(c); c.restore();
     const rect: Tile = [(x + 2) / 2048, 1 - (y + h - 2) / 2048, (w - 4) / 2048, (h - 4) / 2048];
-    this.slots.set(key, rect); this.map.needsUpdate = true;
+    this.slots.set(slot, { rect, key, index: i }); this.map.needsUpdate = true;
     return rect;
   }
 
-  sign(text: string, tint: string, style: "club" | "project" | "store" | "poster" = "store", overflow = 0) {
+  sign(text: string, tint: string, style: "club" | "project" | "store" | "poster" = "store", overflow = 0, lotId?: string) {
     return this.tile(`${style}:${text}:${tint}:${overflow}`, c => {
       const store = style === "store", club = style === "club";
       c.fillStyle = "#080916"; c.fillRect(0, 0, 512, 128);
@@ -62,7 +58,8 @@ export class Sheet {
       if (store || style === "poster") {
         c.beginPath(); c.roundRect(10, 10, 492, 108, store ? 34 : 5); c.stroke();
       } else {
-        for (const y of [10, 115]) c.fillStyle = tint, c.fillRect(12, y, 488, club ? 4 : 2);
+        c.fillStyle = tint;
+        for (const y of [10, 115]) c.fillRect(12, y, 488, club ? 4 : 2);
       }
       c.textAlign = "center"; c.textBaseline = "middle";
       c.font = `${store ? "italic " : ""}900 ${club ? 86 : 82}px Arial, sans-serif`;
@@ -76,7 +73,7 @@ export class Sheet {
         c.shadowBlur = 0; c.fillStyle = "#ff912a"; c.fillRect(405, 26, 89, 76);
         c.fillStyle = "#160d1f"; c.font = "900 52px monospace"; c.fillText(`+${overflow}`, 449, 67, 84);
       }
-    });
+    }, lotId);
   }
 
   windows(seed: number, tint: string, floors: number, skyline = false) {

@@ -1,0 +1,146 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { computeCityLayout, type CityLayout } from "../src/layout";
+import { GANG_IDS, type Unit, type UnitState } from "../src/types";
+import { arrangeYard, Driver } from "../src/units/motion";
+
+const unit = (id: string, state: UnitState, project: string | undefined = "project"): Unit => ({
+  id, state, project, provider: "boat", providerId: id, name: id, vcpu: 4, memGb: 8,
+});
+
+function spawn(u: Unit, layout: CityLayout, fresh = false, showcase = false) {
+  return new Driver(u, layout.slotOf(u.id)!, layout.houseOf(u.id)!, layout, fresh, showcase);
+}
+
+function advance(d: Driver, seconds: number) {
+  for (let i = 0; i < seconds * 20; i++) d.advance(0.05);
+}
+
+function atSlot(d: Driver) {
+  assert.equal(d.position.x, d.slot.x);
+  assert.equal(d.position.z, d.slot.z);
+}
+
+test("patrol loops stay in their own turf's street lanes, including corner lots", () => {
+  const fleet = GANG_IDS.flatMap(provider => Array.from({ length: 8 }, (_, n) => ({
+    ...unit(`${provider}:${n}`, "running", `project-${n}`), provider,
+  })));
+  const layout = computeCityLayout(fleet);
+  for (const u of fleet) {
+    const d = spawn(u, layout), { rect } = layout.turfOf(u.provider);
+    const { pitch, streetWidth } = layout;
+    const delta = (coord: number) => coord - Math.round(coord / pitch) * pitch;
+    let turns = 0;
+    for (let i = 0; i < 1200; i++) {
+      const { x, z } = d.position;
+      const dx = delta(x - rect.x0), dz = delta(z - rect.z0);
+      assert.ok(Math.min(Math.abs(dx), Math.abs(dz)) <= streetWidth / 2, `${u.id} left the street`);
+      if (Math.abs(dx) > 5) assert.ok(dz * Math.sin(d.heading) > 0, `${u.id} in wrong east/west lane`);
+      if (Math.abs(dz) > 5) assert.ok(dx * Math.cos(d.heading) < 0, `${u.id} in wrong north/south lane`);
+      assert.ok(x >= rect.x0 - 2 && x <= rect.x1 + 2 && z >= rect.z0 - 2 && z <= rect.z1 + 2);
+      const heading = d.heading;
+      d.advance(0.05);
+      if (Math.abs(d.heading - heading) > 0.1) turns++;
+    }
+    assert.ok(turns > 0);
+  }
+});
+
+test("arrival starts outside town, parks exactly once, then a wake-up joins traffic", () => {
+  const u = unit("a", "deploying"), layout = computeCityLayout([u]), d = spawn(u, layout, true);
+  assert.ok(d.position.x < layout.bounds.x0 || d.position.z < layout.bounds.z0);
+  assert.equal(d.mode, "arrival");
+  advance(d, 30);
+  assert.equal(d.mode, "park");
+  atSlot(d);
+  d.sync({ ...u, state: "running" }, d.slot, d.home, layout, false);
+  advance(d, 5);
+  assert.equal(d.mode, "cruise");
+  d.depart(layout);
+  advance(d, 35);
+  assert.equal(d.fade, 0);
+  assert.ok(d.position.x < layout.bounds.x0 || d.position.z < layout.bounds.z0);
+});
+
+test("a new running unit finishes arriving, and polling preserves its current route", () => {
+  const u = unit("b", "running"), layout = computeCityLayout([u]), d = spawn(u, layout, true);
+  assert.equal(d.mode, "arrival");
+  advance(d, 8);
+  const prior = d.position.clone();
+  d.sync({ ...u, name: "updated", memGb: 32 }, d.slot, d.home, layout, false);
+  assert.ok(d.position.equals(prior));
+  assert.equal(d.tier, 3);
+  advance(d, 30);
+  assert.equal(d.mode, "cruise");
+  d.sync({ ...u, state: "sleeping" }, d.slot, d.home, layout, false);
+  advance(d, 2);
+  atSlot(d);
+});
+
+test("a deployment that becomes active on the way in still completes its arrival", () => {
+  const u = unit("active", "deploying"), layout = computeCityLayout([u]);
+  const d = spawn(u, layout, true);
+  advance(d, 0.5);
+  const before = d.position.clone();
+  d.sync({ ...u, state: "running" }, d.slot, d.home, layout, false);
+  assert.ok(d.position.equals(before));
+  assert.equal(d.mode, "arrival");
+  advance(d, 40);
+  assert.equal(d.mode, "cruise");
+});
+
+test("showcase is fixed to arbitrary slots, including deploying and normally crooked cars", () => {
+  for (const state of ["running", "deploying", "error", "sleeping", "stopped"] as const) {
+    const u = unit("c", state), layout = computeCityLayout([u]);
+    const slot = { ...layout.slotOf(u.id)!, x: -2, z: 7, heading: 1.4 };
+    const d = new Driver(u, slot, layout.houseOf(u.id)!, layout, true, true);
+    advance(d, 5);
+    atSlot(d);
+    assert.equal(d.heading, slot.heading);
+  }
+});
+
+test("freelancers roam in the open yard; stopped units fade in place", () => {
+  const u = { ...unit("d", "running"), project: undefined }, layout = computeCityLayout([u]);
+  const d = spawn(u, layout);
+  arrangeYard([d], 0);
+  assert.equal(d.mode, "yard");
+  const start = d.position.clone();
+  let span = 0;
+  for (let i = 0; i < 80; i++) {
+    assert.ok(Math.abs(d.position.x) < 23 && Math.abs(d.position.z) <= 18);
+    span = Math.max(span, d.position.distanceTo(start));
+    advance(d, 0.5);
+  }
+  assert.ok(span > 15);
+  d.sync({ ...u, state: "stopped" }, d.slot, d.home, layout, false);
+  d.depart(layout);
+  advance(d, 1);
+  atSlot(d);
+  assert.equal(d.fade, 0);
+});
+
+test("freelancers stay near their assigned space when the yard fills", () => {
+  const fleet = Array.from({ length: 96 }, (_, i) => ({ ...unit(`${i}`, "running"), project: undefined }));
+  const layout = computeCityLayout(fleet);
+  for (const u of fleet) {
+    const d = spawn(u, layout);
+    for (let i = 0; i < 80; i++) {
+      assert.ok(Math.hypot(d.position.x - d.slot.x, d.position.z - d.slot.z) < 2);
+      advance(d, 0.5);
+    }
+  }
+});
+
+test("a busy open yard staggers both circuits, including after a repeated poll", () => {
+  const fleet = Array.from({ length: 22 }, (_, i) => ({ ...unit(`freelancer:${i}`, "running"), project: undefined }));
+  const layout = computeCityLayout(fleet);
+  const drivers = fleet.map(u => spawn(u, layout));
+  for (let frame = 0; frame < 1000; frame++) {
+    if (frame % 100 === 0) arrangeYard(drivers, frame / 20);
+    for (const d of drivers) d.advance(0.05);
+    for (let i = 0; i < drivers.length; i++) for (let j = 0; j < i; j++) {
+      assert.ok(drivers[i].position.distanceToSquared(drivers[j].position) > 4.9 ** 2);
+    }
+  }
+});

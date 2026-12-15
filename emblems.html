@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Family crests · Sandbox Mafia</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root { color-scheme: dark; background: #080a11; color: #f4f4ff; font-family: Arial, sans-serif; }
+      body { margin: auto; max-width: 1600px; padding: clamp(16px, 3vw, 44px); }
+      header, .identity, .controls, .samples, figure { display: flex; align-items: center; }
+      header, .identity, .samples { justify-content: space-between; gap: 12px; }
+      header { margin-bottom: 24px; border-bottom: 1px solid #313341; padding-bottom: 20px; flex-wrap: wrap; }
+      h1, h2, p, figure { margin: 0; }
+      h1 { font-size: clamp(36px, 5vw, 68px); letter-spacing: -.066em; font-style: italic; text-transform: uppercase; }
+      header p, small, figcaption, select, button { font: bold 12px/1.4 monospace; letter-spacing: .09em; text-transform: uppercase; }
+      header p { color: #7ff5cf; }
+      header small, figcaption { color: #8f98af; }
+      main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 336px), 1fr)); gap: 16px; }
+      article {
+        background: radial-gradient(ellipse at 50% 36%, color-mix(in srgb, var(--ink) 19%, transparent), transparent 57%), #10121c;
+        border: 1px solid #292d3d;
+        border-top: 2px solid var(--ink);
+        border-radius: 5px;
+        padding: 18px;
+      }
+      h2 { font-size: 21px; letter-spacing: -.04em; }
+      small { color: var(--ink); }
+      .large { width: min(100%, 256px); margin: 12px auto; filter: drop-shadow(0 8px 8px #0006); }
+      svg { display: block; width: 100%; }
+      .samples { padding: 8px 0; border-block: 1px solid #ffffff12; }
+      figure { gap: 10px; }
+      .samples svg { width: var(--size); }
+      .controls { gap: 8px; margin-top: 14px; }
+      select, button { border: 1px solid #40455a; color: inherit; background: #191c2b; border-radius: 4px; cursor: pointer; padding: 9px; flex: 1; }
+      button { background: var(--ink); color: #090a11; border-color: var(--ink); }
+      button:hover { filter: brightness(1.2); }
+      output { display: block; color: #d4d9e8; font: italic 15px/1.35 Arial, sans-serif; margin-top: 12px; min-height: 2.7em; }
+      aside { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px; }
+      aside h2 { margin-bottom: 8px; }
+      aside small { color: #8f98af; }
+      canvas {
+        max-width: 100%; height: auto;
+        background: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px);
+        background-size: 25% 25%; border: 1px solid #252835; border-width: 0 1px 1px 0;
+      }
+      @media (max-width: 720px) { aside { grid-column: 1 / -1; padding: 20px 0; } }
+      @media (max-width: 400px) { .samples { flex-wrap: wrap; } article { padding: 12px; } header small { font-size: 10px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div><p>Sandbox Mafia / Street directory</p><h1>Family crests</h1></div>
+      <small>13 families / 7 moods / 24 · 64 · 256 px</small>
+    </header>
+    <main></main>
+    <script type="module" src="./src/gangs/sheet.ts"></script>
+  </body>
+</html>

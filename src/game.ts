@@ -93,7 +93,7 @@ export function createGame(opts: GameOptions): Game {
     setUnits(list) {
       latest = list;
       layout = planner.plan(list);
-      const key = layout.houses.map((h) => h.id + ":" + h.label).join("|");
+      const key = layout.houses.map((h) => `${h.id}:${h.label}:${h.lot.id}:${h.overflow}`).join("|");
       if (key !== houseKey) { houseKey = key; city.setLayout(layout); rig.setBounds(layout); }
       units.setUnits(list, layout);
     },
