@@ -1,0 +1,228 @@
+import type { ProviderId, Unit } from "../types";
+import type { CityLayout, Lot, Safehouse, StreetGraph, StreetNode, Turf, TurfId, UnitSlot, Vec2 } from "./types";
+export * from "./types";
+
+export const LOT = 16;
+export const STREET = 6;
+export const PITCH = LOT + STREET;
+export const CELL_COLS = 5;
+export const CELL_ROWS = 3;
+export const LOT_COLS = CELL_COLS * 3;
+export const LOT_ROWS = CELL_ROWS * 3;
+/** Max parked units drawn per safehouse (3 per row, 4 rows; the last rows spill onto the street in front). */
+export const MAX_PER_HOUSE = 12;
+/** The freelancer yard is one big open lot: it draws up to this many units. */
+export const MAX_FREELANCERS = 96;
+
+/** Which turf lives in each grid cell (row-major, 5 x 3). Neighbours are chosen so similar brand colours rarely touch. */
+export const CELL_MAP: TurfId[][] = [
+  ["briq", "agents37", "plaza", "luxor", "instabox"],
+  ["boat", "celesto", "free", "runcloud", "munito"],
+  ["lizard", "styne", "depot", "orble", "superserve"],
+];
+
+const HOUSE_LOT_ORDER = [0, 1, 2, 3, 5, 6, 7, 8];
+const UNASSIGNED = "Unassigned";
+
+const x0 = -(LOT_COLS * PITCH) / 2;
+const z0 = -(LOT_ROWS * PITCH) / 2;
+const lotCenterX = (col: number) => x0 + col * PITCH + PITCH / 2;
+const lotCenterZ = (row: number) => z0 + row * PITCH + PITCH / 2;
+const nodeX = (i: number) => x0 + i * PITCH;
+const nodeZ = (j: number) => z0 + j * PITCH;
+
+function buildStreets(): StreetGraph {
+  const cols = LOT_COLS + 1, rows = LOT_ROWS + 1;
+  const turfOfCell = (cx: number, cy: number): TurfId | undefined => (cx < 0 || cy < 0 || cx >= CELL_COLS || cy >= CELL_ROWS ? undefined : CELL_MAP[cy][cx]);
+  const nodes: StreetNode[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const turfs = new Set<TurfId>();
+    for (const di of [-1, 0]) for (const dj of [-1, 0]) {
+      const t = turfOfCell(Math.floor((i + di) / 3), Math.floor((j + dj) / 3));
+      if (t && (i + di) >= 0 && (j + dj) >= 0 && (i + di) < LOT_COLS && (j + dj) < LOT_ROWS) turfs.add(t);
+    }
+    nodes.push({ id: j * cols + i, i, j, x: nodeX(i), z: nodeZ(j), edges: [], turfs: [...turfs], border: i === 0 || j === 0 || i === cols - 1 || j === rows - 1 });
+  }
+  const at = (i: number, j: number) => nodes[j * cols + i];
+  for (const n of nodes) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const ni = n.i + di, nj = n.j + dj;
+    if (ni >= 0 && nj >= 0 && ni < cols && nj < rows) n.edges.push(at(ni, nj).id);
+  }
+  const turfNodes = new Map<TurfId, StreetNode[]>();
+  for (let cy = 0; cy < CELL_ROWS; cy++) for (let cx = 0; cx < CELL_COLS; cx++) {
+    const list: StreetNode[] = [];
+    for (let dj = 0; dj <= 3; dj++) for (let di = 0; di <= 3; di++) list.push(at(cx * 3 + di, cy * 3 + dj));
+    turfNodes.set(CELL_MAP[cy][cx], list);
+  }
+  return {
+    cols, rows, nodes,
+    nodeAt: at,
+    nodesOfTurf: (id) => turfNodes.get(id) ?? [],
+    nearestBorderNode(p) {
+      const i = Math.max(0, Math.min(cols - 1, Math.round((p.x - x0) / PITCH)));
+      const j = Math.max(0, Math.min(rows - 1, Math.round((p.z - z0) / PITCH)));
+      const toLeft = i, toRight = cols - 1 - i, toTop = j, toBottom = rows - 1 - j;
+      const m = Math.min(toLeft, toRight, toTop, toBottom);
+      if (m === toLeft) return at(0, j);
+      if (m === toRight) return at(cols - 1, j);
+      if (m === toTop) return at(i, 0);
+      return at(i, rows - 1);
+    },
+    route(from, to) {
+      const a = nodes[from], b = nodes[to];
+      const out: StreetNode[] = [a];
+      let i = a.i, j = a.j;
+      const horizontalFirst = (a.i + a.j) % 2 === 0;
+      const stepI = () => { while (i !== b.i) { i += Math.sign(b.i - i); out.push(at(i, j)); } };
+      const stepJ = () => { while (j !== b.j) { j += Math.sign(b.j - j); out.push(at(i, j)); } };
+      if (horizontalFirst) { stepI(); stepJ(); } else { stepJ(); stepI(); }
+      return out;
+    },
+  };
+}
+
+const STREETS = buildStreets();
+
+export interface PlannerMemory {
+  /** `${turf}:${project}` -> index in HOUSE_LOT_ORDER */
+  houseLot: Map<string, number>;
+  /** house id -> (unit id -> slot index) */
+  unitSlot: Map<string, Map<string, number>>;
+}
+
+export const newPlannerMemory = (): PlannerMemory => ({ houseLot: new Map(), unitSlot: new Map() });
+
+/** Slot position inside a house: cars park side-on, 3 per row, rows moving south from the building front (z + 1.6) onto the street. */
+export function apronSlot(lot: Lot, index: number): { x: number; z: number; heading: number } {
+  const col = index % 3, row = Math.floor(index / 3);
+  return { x: lot.x + (col - 1) * 5.0, z: lot.z + 3.4 + row * 2.6, heading: (row % 2 === 0 ? 1 : -1) * Math.PI / 2 };
+}
+
+/** Freelancer yard: an open field across the whole centre cell. */
+function yardSlot(center: Vec2, index: number): { x: number; z: number; heading: number } {
+  const cols = 12, col = index % cols, row = Math.floor(index / cols);
+  const hash = Math.sin(index * 12.9898) * 43758.5453;
+  const frac = hash - Math.floor(hash);
+  return { x: center.x + (col - (cols - 1) / 2) * 4.7 + (frac - .5) * 1.2, z: center.z - 19 + row * 5.4, heading: (frac - .5) * 2.4 };
+}
+
+/**
+ * Pure layout planner. Every provider always owns its turf (even with no units). Projects become safehouses in the gang's turf, first come first served;
+ * the same memory keeps houses and parking slots stable while the fleet churns. Unassigned units live in the central no-man's-land.
+ * `computeCityLayout(units)` with no memory is the pure one-shot form.
+ */
+export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlannerMemory()): CityLayout {
+  const lots: Lot[] = [];
+  const turfs: Turf[] = [];
+  const houses: Safehouse[] = [];
+  const slots = new Map<string, UnitSlot>();
+  const houseOfUnit = new Map<string, Safehouse>();
+  let placed = 0, overflow = 0;
+
+  const byTurf = new Map<TurfId, Unit[]>();
+  for (const u of units) {
+    const t: TurfId = u.project?.trim() ? u.provider : "free";
+    (byTurf.get(t) ?? byTurf.set(t, []).get(t)!).push(u);
+  }
+
+  for (let cy = 0; cy < CELL_ROWS; cy++) for (let cx = 0; cx < CELL_COLS; cx++) {
+    const id = CELL_MAP[cy][cx];
+    const turfLots: Lot[] = [];
+    for (let k = 0; k < 9; k++) {
+      const col = cx * 3 + (k % 3), row = cy * 3 + Math.floor(k / 3);
+      turfLots.push({ id: `lot-${col}-${row}`, col, row, x: lotCenterX(col), z: lotCenterZ(row), w: LOT, d: LOT, turf: id, slot: k, kind: id === "plaza" ? "plaza" : id === "free" ? "yard" : k === 4 ? "hq" : "filler" });
+    }
+    lots.push(...turfLots);
+    const rect = { x0: nodeX(cx * 3), z0: nodeZ(cy * 3), x1: nodeX(cx * 3 + 3), z1: nodeZ(cy * 3 + 3) };
+    const center = { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 };
+    const turf: Turf = { id, cell: { cx, cy }, rect, center, lots: turfLots, houses: [], unitCount: 0 };
+    turfs.push(turf);
+
+    const own = byTurf.get(id) ?? [];
+    turf.unitCount = own.length;
+    if (id === "plaza") continue;
+
+    if (id === "free") {
+      const lot = turfLots[4];
+      const house: Safehouse = { id: "house:free", gang: "free", project: UNASSIGNED, label: "No-man's-land", lot, door: { x: lot.x, z: lot.z }, apron: { x: center.x, z: center.z }, accessNode: STREETS.nodeAt(7, 4).id, unitIds: [], overflow: 0 };
+      const mem = memory.unitSlot.get(house.id) ?? memory.unitSlot.set(house.id, new Map()).get(house.id)!;
+      assignSlots(own, house, mem, MAX_FREELANCERS, (i) => yardSlot(center, i));
+      turf.houses.push(house); houses.push(house);
+      lot.houseId = house.id;
+      continue;
+    }
+
+    const projects = new Map<string, Unit[]>();
+    for (const u of own) { const p = u.project!.trim(); (projects.get(p) ?? projects.set(p, []).get(p)!).push(u); }
+    const names = [...projects.keys()].sort((a, b) => projects.get(b)!.length - projects.get(a)!.length || a.localeCompare(b));
+    const used = new Set<number>();
+    for (const n of names) { const k = memory.houseLot.get(`${id}:${n}`); if (k !== undefined) used.add(k); }
+    const placedProjects: Array<{ project: string; k: number }> = [];
+    const overflowProjects: string[] = [];
+    for (const n of names) {
+      const key = `${id}:${n}`;
+      let k = memory.houseLot.get(key);
+      if (k === undefined || [...placedProjects].some((p) => p.k === k)) {
+        k = undefined;
+        for (let c = 0; c < HOUSE_LOT_ORDER.length; c++) if (!used.has(c) && !placedProjects.some((p) => p.k === c)) { k = c; break; }
+        if (k !== undefined) { memory.houseLot.set(key, k); used.add(k); }
+      }
+      if (k === undefined) overflowProjects.push(n); else placedProjects.push({ project: n, k });
+    }
+    if (overflowProjects.length) {
+      const lastFree = HOUSE_LOT_ORDER.length - 1;
+      const idx = placedProjects.findIndex((p) => p.k === lastFree);
+      if (idx >= 0) overflowProjects.unshift(placedProjects.splice(idx, 1)[0].project);
+      placedProjects.push({ project: `+${overflowProjects.length} hideouts`, k: lastFree });
+    }
+    for (const { project, k } of placedProjects) {
+      const lot = turfLots[HOUSE_LOT_ORDER[k]];
+      const merged = project.startsWith("+") && overflowProjects.length ? overflowProjects : undefined;
+      const unitsHere = merged ? merged.flatMap((n) => projects.get(n) ?? []) : projects.get(project) ?? [];
+      const door = { x: lot.x, z: lot.z + 1.6 };
+      const node = STREETS.nodeAt(Math.round((lot.x - x0 - PITCH / 2) / PITCH), Math.round((lot.z - z0 + PITCH / 2) / PITCH));
+      const house: Safehouse = { id: `house:${id}:${project}`, gang: id as ProviderId, project, label: project, lot, door, apron: { x: lot.x, z: lot.z + 6 }, accessNode: node.id, unitIds: [], overflow: 0, mergedProjects: merged };
+      const mem = memory.unitSlot.get(house.id) ?? memory.unitSlot.set(house.id, new Map()).get(house.id)!;
+      assignSlots(unitsHere, house, mem, MAX_PER_HOUSE, (i) => apronSlot(lot, i));
+      lot.kind = "safehouse"; lot.houseId = house.id;
+      turf.houses.push(house); houses.push(house);
+    }
+  }
+
+  function assignSlots(list: Unit[], house: Safehouse, mem: Map<string, number>, max: number, at: (i: number) => { x: number; z: number; heading: number }) {
+    const live = new Set(list.map((u) => u.id));
+    for (const k of [...mem.keys()]) if (!live.has(k)) mem.delete(k);
+    const taken = new Set(mem.values());
+    const sorted = [...list].sort((a, b) => a.id.localeCompare(b.id));
+    for (const u of sorted) {
+      let idx = mem.get(u.id);
+      if (idx === undefined) { idx = 0; while (taken.has(idx)) idx++; mem.set(u.id, idx); taken.add(idx); }
+      house.unitIds.push(u.id);
+      if (idx >= max) { house.overflow++; overflow++; continue; }
+      const p = at(idx);
+      slots.set(u.id, { unitId: u.id, houseId: house.id, x: p.x, z: p.z, heading: p.heading, index: idx });
+      placed++;
+    }
+    for (const u of list) houseOfUnit.set(u.id, house);
+  }
+
+  const turfById = new Map(turfs.map((t) => [t.id, t] as const));
+  const houseById = new Map(houses.map((h) => [h.id, h] as const));
+  return {
+    lotSize: LOT, streetWidth: STREET, pitch: PITCH,
+    bounds: { x0, z0, x1: x0 + LOT_COLS * PITCH, z1: z0 + LOT_ROWS * PITCH },
+    cols: LOT_COLS, rows: LOT_ROWS,
+    turfs, turfOf: (id) => turfById.get(id)!, lots, houses,
+    houseById: (id) => houseById.get(id),
+    streets: STREETS,
+    slotOf: (id) => slots.get(id),
+    houseOf: (id) => houseOfUnit.get(id),
+    placed, overflow,
+  };
+}
+
+/** A stateful planner for live fleets: keeps houses and slots stable between polls. */
+export function createPlanner() {
+  const memory = newPlannerMemory();
+  return { plan: (units: Unit[]) => computeCityLayout(units, memory) };
+}

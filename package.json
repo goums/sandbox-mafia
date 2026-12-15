@@ -1,0 +1,31 @@
+{
+  "name": "sandboxmafia",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Sandbox Mafia: every sandbox you run, as a night-city crime game. A sibling of Simbox.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build && npm run build:server",
+    "build:server": "vite build --config vite.server.config.ts",
+    "prepare": "vite build && npm run build:server",
+    "start": "node bin/sandboxmafia.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "simbox": "github:goums/simbox#3fe0609"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "tsx": "^4.20.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "bin": { "sandboxmafia": "bin/sandboxmafia.mjs" },
+  "files": ["bin", "dist", "dist-server", ".env.example", "README.md"],
+  "engines": { "node": ">=20" }
+}
