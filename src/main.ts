@@ -8,7 +8,7 @@ import { createRadar } from "./ui/radar";
 import { GANGS } from "./gangs";
 import { speak, isMuted, setMuted } from "./voice";
 import type { GangStatus } from "./contracts";
-import type { FleetSnapshot, ProviderId, Unit } from "./types";
+import { GANG_IDS, type FleetSnapshot, type ProviderId, type Unit } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -132,7 +132,20 @@ async function pollLive() {
   setBadge(); apply();
 }
 
+function startLineup() {
+  mode = "demo"; setBadge();
+  const fleet: Unit[] = GANG_IDS.map((g, i) => ({ id: `${g}:lineup`, provider: g, providerId: `lineup-${i}`, name: `${GANGS[g].member} #${i + 1}`, state: "running", vcpu: 4, memGb: 8, project: "lineup", createdAt: new Date(Date.now() - 3.6e6).toISOString() }));
+  all = fleet; shown = fleet;
+  board.update(shown); radar.set(game.layout, shown, () => undefined);
+  const placed = game.setLineup(fleet);
+  const labels = placed.map((p) => { const el = document.createElement("div"); el.className = "lineup-label"; const g = GANGS[p.id.split(":")[0] as ProviderId]; el.style.setProperty("--c", g.palette.neon); el.innerHTML = `<b>${g.name}</b><small>${g.provider}</small>`; $("hud").appendChild(el); return { el, p }; });
+  game.onFrame(() => { for (const { el, p } of labels) { const s = game.rig.project(p.x, 0.2, p.z + 4.4); if (s) { el.style.left = `${s.x}px`; el.style.top = `${s.y}px`; } } });
+  $("gate").hidden = true; $("rap").hidden = true;
+  (window as unknown as { __mafia: unknown }).__mafia = { game, select, get units() { return shown; }, stats: () => game.stats() };
+}
+
 async function boot() {
+  if (params.get("lineup") === "1") { startLineup(); return; }
   const forceDemo = params.get("demo") === "1";
   const local = forceDemo ? null : await fetchLocal(false);
   if (local) {

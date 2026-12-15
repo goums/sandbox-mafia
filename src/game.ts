@@ -23,6 +23,8 @@ export interface Game {
   focusUnit(id: string): void;
   focusTurf(id: TurfId): void;
   overview(): void;
+  /** Lineup render mode: park one unit per entry side by side on the street south of the plaza, frozen in showcase pose. Pass null to leave. Returns each unit's slot position. */
+  setLineup(list: Unit[] | null): Array<{ id: string; x: number; z: number }>;
   positionOf(id: string): { x: number; y: number; z: number } | undefined;
   /** Frame callback with the camera rig, after the scene updated */
   onFrame(fn: (dt: number) => void): void;
@@ -101,6 +103,17 @@ export function createGame(opts: GameOptions): Game {
     focusUnit(id) { const p = units.positionOf(id); if (p) rig.flyTo(p.x, p.z, 48); },
     focusTurf(id) { const t = layout.turfOf(id); rig.flyTo(t.center.x, t.center.z, 130); },
     overview: () => rig.overview(),
+    setLineup(list) {
+      if (!list) { units.setShowcase?.(false); units.setUnits(latest, layout); return []; }
+      const perRow = Math.ceil(list.length / 2), spacing = 4.9, z0 = -33 - 1.9;
+      const placed = list.map((u, i) => { const row = i < perRow ? 0 : 1, k = row ? i - perRow : i; return { id: u.id, x: (k - (perRow - 1) / 2) * spacing, z: z0 + row * 3.8 }; });
+      const bySlot = new Map(placed.map((p) => [p.id, { unitId: p.id, houseId: "lineup", x: p.x, z: p.z, heading: Math.PI / 2, index: 0 }] as const));
+      const lineupLayout: CityLayout = { ...layout, slotOf: (id) => bySlot.get(id), houseOf: () => undefined };
+      units.setShowcase?.(true);
+      units.setUnits(list, lineupLayout);
+      rig.flyTo(0, -33, 42);
+      return placed;
+    },
     positionOf: (id) => { const p = units.positionOf(id); return p && { x: p.x, y: p.y, z: p.z }; },
     onFrame: (fn) => { frameFns.push(fn); },
     stats() {
