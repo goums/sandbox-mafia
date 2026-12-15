@@ -119,7 +119,7 @@ let demoTimer: number | undefined, liveTimer: number | undefined;
 
 function startDemo() {
   mode = "demo"; live = false;
-  demo = new DemoFleet(Number(params.get("seed")) || 1931);
+  demo = new DemoFleet(Number(params.get("seed")) || 1931, Number(params.get("scale")) || 1);
   all = demo.snapshot(); snapshot = undefined; statuses = {};
   setBadge(); apply();
   if (params.get("churn") !== "0") demoTimer = window.setInterval(() => { all = demo!.tick(); apply(); }, 3500);

@@ -37,6 +37,11 @@ export interface UnitLayer {
   setHovered(id: string | null): void;
   /** Current world position of a unit (for camera focus, billboards), or undefined. */
   positionOf(id: string): Vector3 | undefined;
+  /**
+   * Showcase mode (lineup renders): every unit stands still at its slot with engine and lights on, no wandering, no arrival animation, no Zzz.
+   * Slots may then be anywhere (the lineup uses a synthetic layout), so do not assume a slot is inside its safehouse's lot.
+   */
+  setShowcase?(on: boolean): void;
   /** Optional lights pools etc. need the camera; set once. */
   setCamera?(camera: Camera): void;
   stats(): UnitLayerStats;
