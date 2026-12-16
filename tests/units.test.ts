@@ -6,7 +6,7 @@ import { arrangeYard, Driver } from "../src/units/motion";
 import { isShutdown, Shutdowns } from "../src/units/shutdown";
 
 const unit = (id: string, state: UnitState, project: string | undefined = "project"): Unit => ({
-  id, state, project, provider: "agents37", providerId: id, name: id, vcpu: 4, memGb: 8,
+  id, state, project, provider: "agents37", name: id, vcpu: 4, memGb: 8,
 });
 
 function spawn(u: Unit, layout: CityLayout, fresh = false, showcase = false) {

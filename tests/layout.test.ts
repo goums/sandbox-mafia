@@ -4,7 +4,7 @@ import { CELL_MAP, computeCityLayout, createPlanner, MAX_PER_HOUSE, PITCH, settl
 import { DemoFleet } from "../src/fleet/demo";
 import { GANG_IDS, type Unit } from "../src/types";
 
-const unit = (id: string, provider: Unit["provider"], project?: string, state: Unit["state"] = "running"): Unit => ({ id, provider, providerId: id, name: id, state, project });
+const unit = (id: string, provider: Unit["provider"], project?: string, state: Unit["state"] = "running"): Unit => ({ id, provider, name: id, state, project, vcpu: 2, memGb: 4 });
 
 test("every gang owns exactly one turf, in a 5x3 grid with a centre no-man's-land and a plaza", () => {
   const layout = computeCityLayout([]);

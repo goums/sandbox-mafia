@@ -11,7 +11,7 @@ export function moodOf(state: UnitState): VoiceMood {
 
 /** vCPU/RAM -> the ride (matches the vehicle classes of the units renderer). */
 export function rideOf(u: Unit): { tier: number; name: string } {
-  const v = u.vcpu ?? 2, m = u.memGb ?? v * 2;
+  const v = u.vcpu || 2, m = u.memGb || v * 2;
   const s = Math.max(v, m / 4);
   if (s <= 1) return { tier: 0, name: "Scooter" };
   if (s <= 2) return { tier: 1, name: "Sedan" };

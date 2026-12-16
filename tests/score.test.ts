@@ -4,7 +4,7 @@ import { computeGangScores } from "../src/score";
 import { DemoFleet } from "../src/fleet/demo";
 import { GANG_IDS, type Unit } from "../src/types";
 
-const u = (id: string, provider: Unit["provider"], state: Unit["state"], vcpu?: number): Unit => ({ id, provider, providerId: id, name: id, state, vcpu });
+const u = (id: string, provider: Unit["provider"], state: Unit["state"], vcpu?: number): Unit => ({ id, provider, name: id, state, vcpu: vcpu ?? 0, memGb: 0 });
 
 test("every gang is ranked, even with no units, and ranks are 1..13", () => {
   const s = computeGangScores([]);

@@ -14,9 +14,6 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts"
   },
-  "dependencies": {
-    "simbox": "github:goums/simbox#37215d9"
-  },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/three": "^0.187.0",
@@ -25,7 +22,18 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   },
-  "bin": { "sandbox-mafia": "bin/sandboxmafia.mjs", "sandboxmafia": "bin/sandboxmafia.mjs" },
-  "files": ["bin", "dist", "dist-server", ".env.example", "README.md"],
-  "engines": { "node": ">=20" }
+  "bin": {
+    "sandbox-mafia": "bin/sandboxmafia.mjs",
+    "sandboxmafia": "bin/sandboxmafia.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "dist-server",
+    "README.md",
+    "LOGOS.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
 }

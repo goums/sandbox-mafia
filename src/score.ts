@@ -1,4 +1,7 @@
-import { GANG_IDS, type Fleet, type ProviderId, type Unit } from "./types";
+import { GANG_IDS, type ProviderId, type Unit } from "./types";
+
+/** A fleet is whatever the data layer returns: at least the units. */
+export interface Fleet { units: Unit[] }
 
 export interface GangScore {
   gang: ProviderId;

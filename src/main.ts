@@ -1,6 +1,8 @@
 import "./style.css";
 import { createGame, type Game } from "./game";
-import { createDemoSource, probeLocalSource, type FleetSource, type FleetUpdate, type Statuses } from "./fleet/source";
+import { createFeedSource, demoLoader, type FeedStatus, type FleetSource, type FleetUpdate, type Statuses } from "./fleet/source";
+import { DEMO_FEED, dedupeFeeds, feedRef, loadUserFeeds, LOCAL_PRODUCER_URL, MAX_USER_FEEDS, normalizeFeedUrl, paramFeeds, saveUserFeeds, seedFeeds, type FeedRef } from "./fleet/feeds";
+import { parseFeed } from "./fleet/feed";
 import { createBoard } from "./ui/board";
 import { renderRap } from "./ui/rap";
 import { createRadar } from "./ui/radar";
@@ -13,17 +15,15 @@ import { GANG_IDS, type ProviderId, type Unit } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
-const ONE_LINER = "npx github:goums/sandbox-mafia";
+const PRODUCER_ONE_LINER = "npx github:goums/simbox feed";
 
 let all: Unit[] = [];
 let shown: Unit[] = [];
 let showRetired = false;
 let retiredCount = 0;
 let selectedId: string | null = null;
-let mode: "demo" | "live" = "demo";
-let update: FleetUpdate = { units: [], statuses: {} };
+let update: FleetUpdate = { units: [], statuses: {}, stoppedTotal: 0, families: { ok: 0, configured: 0 }, feeds: [] };
 let statuses: Statuses = {};
-let source: FleetSource | undefined;
 const stored = (k: string) => localStorage.getItem(k);
 let parkedMinutes = Number(stored("mafia-parked-min")) || 0;
 let serverParked = DEFAULT_PARKED_MINUTES;
@@ -82,7 +82,7 @@ function apply() {
   const minutes = effectiveParked();
   shown = visibleUnits(all, minutes, now, showRetired);
   const parkedCount = shown.filter((u) => parkedInfo(u, minutes, now)?.kind === "parked").length;
-  const stoppedTotal = update.stoppedTotal ?? all.filter((u) => u.state === "stopped").length;
+  const stoppedTotal = update.stoppedTotal;
   retiredCount = Math.max(0, stoppedTotal - parkedCount);
   if (selectedId && !shown.some((u) => u.id === selectedId)) select(null);
   game.setOptions({ parkedMinutes: minutes, shootouts });
@@ -107,58 +107,103 @@ function renderBar() {
     <button id="b-set" class="${$("settings").hidden ? "" : "on"}" title="Parked window, shootouts">SETTINGS</button>
     <a href="https://github.com/goums/sandbox-mafia" target="_blank" rel="noopener">SOURCE</a>`;
   $("b-over").onclick = () => game.overview();
-  $("b-ret").onclick = () => { showRetired = !showRetired; apply(); refreshSource(); };
+  $("b-ret").onclick = () => { showRetired = !showRetired; apply(); };
   $("b-mute").onclick = () => { setMuted(!isMuted()); audio.setMuted(isMuted()); renderBar(); };
   $("b-set").onclick = () => { $("settings").hidden = !$("settings").hidden; renderSettings(); renderBar(); };
 }
 
+const feedDot = (f: FeedStatus) => (f.state === "ok" ? "ok" : f.state === "error" ? "bad" : "wait");
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
 function renderSettings() {
   const el = $("settings");
   if (el.hidden) return;
-  const opts = [5, 15, 30, 60, 120, 240].map((m) => `<option value="${m}" ${m === effectiveParked() ? "selected" : ""}>${m < 60 ? `${m} min` : `${m / 60} h`}</option>`).join("");
+  const typing = el.querySelector<HTMLInputElement>("#s-url");
+  const typed = typing?.value ?? "", focused = !!typing && document.activeElement === typing;
+  const cap = update.recentMinutes;
+  const opts = [5, 15, 30, 60, 120, 240].filter((m) => !cap || m <= cap || m === effectiveParked()).map((m) => `<option value="${m}" ${m === effectiveParked() ? "selected" : ""}>${m < 60 ? `${m} min` : `${m / 60} h`}</option>`).join("");
+  const rows = update.feeds.map((f) => `<li class="${feedDot(f)}" title="${esc(f.error ?? f.ref.url)}"><i></i><span>${esc(f.ref.origin === "demo" ? "Demo feed (fake)" : f.ref.label)}</span><small>${f.state === "error" ? esc(f.error ?? "error") : `${f.units} units`}</small>${f.ref.origin === "user" ? `<button data-rm="${esc(f.ref.id)}" aria-label="Remove feed">×</button>` : ""}</li>`).join("");
   el.innerHTML = `<h4>SETTINGS</h4>
     <label>Parked stays for <select id="s-park">${opts}</select></label>
-    <p>A sandbox that stopped recently stays as a dimmed parked car or a tied-up boat for this long, then fades out. Older ones are under "+N retired". Server default: SANDBOXMAFIA_PARKED_MINUTES.</p>
+    <p>A sandbox that stopped recently stays as a dimmed parked car or a tied-up boat for this long, then fades out.${cap ? ` Feeds only carry stops from the last ${cap} minutes.` : ""}</p>
     <label>Shutdown shootouts <input id="s-shoot" type="checkbox" ${shootouts ? "checked" : ""}></label>
-    <p>When a sandbox stops, a rival pulls up for a short cartoon shootout before it parks. Sound follows the SOUND button.</p>`;
-  $<HTMLSelectElement>("s-park").onchange = (e) => { parkedMinutes = Number((e.target as HTMLSelectElement).value); localStorage.setItem("mafia-parked-min", String(parkedMinutes)); apply(); refreshSource(); };
+    <p>When a sandbox stops, a rival pulls up for a short cartoon shootout before it parks. Sound follows the SOUND button.</p>
+    <h4>FEEDS</h4>
+    <ul class="feeds">${rows || "<li><span>No feeds</span></li>"}</ul>
+    <form id="s-add"><input id="s-url" type="text" placeholder="https://…/feed.json" spellcheck="false" autocomplete="off"><button>ADD</button></form>
+    <p id="s-err" class="err" hidden></p>
+    <label>Demo feed (fake gangs) <input id="s-demo" type="checkbox" ${demoEnabled ? "checked" : ""}></label>
+    <p>A feed is an anonymous, read-only snapshot a producer publishes: no names, no keys. Run your own with <code>${PRODUCER_ONE_LINER}</code>, then <a href="#" id="s-local" title="${LOCAL_PRODUCER_URL}">add the local producer</a>.</p>`;
+  if (typed) $<HTMLInputElement>("s-url").value = typed;
+  if (focused) $<HTMLInputElement>("s-url").focus();
+  $<HTMLSelectElement>("s-park").onchange = (e) => { parkedMinutes = Number((e.target as HTMLSelectElement).value); localStorage.setItem("mafia-parked-min", String(parkedMinutes)); apply(); };
   $<HTMLInputElement>("s-shoot").onchange = (e) => { shootouts = (e.target as HTMLInputElement).checked; localStorage.setItem("mafia-shootouts", shootouts ? "1" : "0"); apply(); };
+  $<HTMLInputElement>("s-demo").onchange = (e) => { demoEnabled = (e.target as HTMLInputElement).checked; localStorage.setItem("mafia-demo", demoEnabled ? "1" : "0"); syncFeeds(); };
+  const add = (text: string) => {
+    const r = normalizeFeedUrl(text), err = $("s-err");
+    if ("error" in r) { err.hidden = false; err.textContent = r.error; return; }
+    if (userFeeds.length >= MAX_USER_FEEDS) { err.hidden = false; err.textContent = `At most ${MAX_USER_FEEDS} feeds.`; return; }
+    err.hidden = true;
+    if (!userFeeds.some((f) => f.url === r.url)) { userFeeds = [...userFeeds, feedRef(r.url, "user")]; saveUserFeeds(userFeeds); if (stored("mafia-demo") === null) demoEnabled = false; syncFeeds(); }
+  };
+  $<HTMLFormElement>("s-add").onsubmit = (e) => { e.preventDefault(); add($<HTMLInputElement>("s-url").value); };
+  $("s-local").onclick = (e) => { e.preventDefault(); add(LOCAL_PRODUCER_URL); };
+  for (const b of el.querySelectorAll<HTMLButtonElement>("button[data-rm]")) b.onclick = () => { userFeeds = userFeeds.filter((f) => f.id !== b.dataset.rm); saveUserFeeds(userFeeds); syncFeeds(); };
 }
 addEventListener("keydown", (e) => { if (e.key === "Home") game.overview(); if (e.key === "Escape") { select(null); $("settings").hidden = true; renderBar(); } });
 
 function setBadge() {
   const el = $("mode");
-  if (mode === "demo") { el.className = "badge demo"; el.textContent = "DEMO · FAKE GANGS"; }
-  else {
-    const ok = update.families?.ok ?? 0, conf = update.families?.configured ?? 0;
-    el.className = "badge live"; el.textContent = `LIVE · LOCAL · ${ok}/${conf} FAMILIES IN TOWN`;
-  }
+  const real = update.feeds.filter((f) => f.ref.origin !== "demo");
+  if (!real.length) { el.className = "badge demo"; el.textContent = "DEMO · FAKE GANGS"; return; }
+  const up = real.filter((f) => f.state === "ok").length;
+  el.className = "badge live"; el.textContent = `LIVE · ${up}/${real.length} FEED${real.length === 1 ? "" : "S"} · ${update.families.ok}/${update.families.configured} FAMILIES IN TOWN`;
 }
 
 function gate(show: boolean) {
   const el = $("gate");
   el.hidden = !show;
   if (!show) return;
-  el.innerHTML = `<b>Hosted demo with fake gangs.</b> To see your own sandboxes, run it on your machine (keys stay local):<code>${ONE_LINER}</code><button>Copy</button><a href="https://github.com/goums/sandbox-mafia#quick-start" target="_blank" rel="noopener">How</a>`;
-  el.querySelector("button")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
+  el.innerHTML = `<b>Demo with fake gangs.</b> To see real sandboxes, add an anonymous activity feed in SETTINGS, or run a feed producer on your machine (keys stay there):<code>${PRODUCER_ONE_LINER}</code><button>Copy</button><a href="https://github.com/goums/sandbox-mafia#feeds-your-own-sandboxes" target="_blank" rel="noopener">How feeds work</a>`;
+  el.querySelector("button")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(PRODUCER_ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
 }
 
 function receive(next: FleetUpdate) {
-  update = next; all = next.units; statuses = next.statuses; serverParked = next.parkedMinutes ?? serverParked;
-  setBadge(); apply();
+  update = next; all = next.units; statuses = next.statuses; serverParked = next.recentMinutes ?? serverParked;
+  setBadge(); apply(); renderSettings();
 }
 
-const refreshSource = () => source?.refresh({ retired: showRetired, parkedMinutes: effectiveParked() });
+let userFeeds: FeedRef[] = loadUserFeeds();
+const forceDemo = params.get("demo") === "1";
+let fixedFeeds: FeedRef[] = [...seedFeeds(), ...paramFeeds(params)];
+let demoEnabled = false;
+const source: FleetSource = createFeedSource({ demo: demoLoader({ seed: Number(params.get("seed")) || 1931, scale: Number(params.get("scale")) || 1, churn: params.get("churn") !== "0", shutdowns: params.get("shutdowns") !== "0", shutdownSeconds: Number(params.get("shutdown")) || 20 }) });
 
-function useSource(next: FleetSource) {
-  source?.stop(); source = next; mode = next.kind;
-  next.start(receive);
+/** The feeds the city reads right now: configured feeds, plus the demo when it is switched on (by default only while there is no real feed). */
+function syncFeeds() {
+  const feeds = forceDemo ? fixedFeeds.filter((f) => f.origin === "param") : dedupeFeeds([...fixedFeeds, ...userFeeds]);
+  source.setFeeds(demoEnabled || !feeds.length ? [...feeds, DEMO_FEED] : feeds);
+  gate(!feeds.length);
+  renderSettings();
+}
+
+/** Running from this app's own local server (not Vite, not Pages): its /logo proxy gives WebGL same-origin logos, and a producer on 127.0.0.1:8787 is probably meant for it. */
+async function probeLocal(): Promise<FeedRef | undefined> {
+  if (!["127.0.0.1", "localhost"].includes(location.hostname)) return;
+  try {
+    const logo = await fetch("./logo/boat", { method: "HEAD", signal: AbortSignal.timeout(1500) });
+    if (logo.ok && (logo.headers.get("content-type") ?? "").startsWith("image/")) setLogoBase("./logo");
+  } catch { /* no proxy: logos load straight from the providers */ }
+  try {
+    const res = await fetch(LOCAL_PRODUCER_URL, { signal: AbortSignal.timeout(1500), credentials: "omit", referrerPolicy: "no-referrer" });
+    if (res.ok) { parseFeed(await res.json(), "probe"); return feedRef(LOCAL_PRODUCER_URL, "local"); }
+  } catch { /* nothing running there */ }
 }
 
 function startLineup() {
-  mode = "demo"; setBadge();
+  setBadge();
   if (params.get("logos") === "local") setLogoBase("./logo");
-  const fleet: Unit[] = GANG_IDS.map((g, i) => ({ id: `${g}:lineup`, provider: g, providerId: `lineup-${i}`, name: `${GANGS[g].member} #${i + 1}`, state: "running", vcpu: 4, memGb: 8, project: "lineup", createdAt: new Date(Date.now() - 3.6e6).toISOString() }));
+  const fleet: Unit[] = GANG_IDS.map((g, i) => ({ id: `${g}:lineup`, provider: g, name: `${GANGS[g].member} #${i + 1}`, state: "running", vcpu: 4, memGb: 8, project: "lineup", createdAt: new Date(Date.now() - 3.6e6).toISOString() }));
   all = fleet; shown = fleet;
   board.update(shown); radar.set(game.layout, shown, () => undefined);
   const placed = game.setLineup(fleet);
@@ -170,15 +215,12 @@ function startLineup() {
 
 async function boot() {
   if (params.get("lineup") === "1") { startLineup(); return; }
-  const forceDemo = params.get("demo") === "1";
-  const local = forceDemo ? null : await probeLocalSource({ retired: false, parkedMinutes });
-  if (local) {
-    setLogoBase("./logo"); useSource(local.source); gate(false);
-    if (!local.first.units.length) toast("The city is quiet. No sandboxes are running right now.");
-  } else {
-    useSource(createDemoSource({ seed: Number(params.get("seed")) || 1931, scale: Number(params.get("scale")) || 1, churn: params.get("churn") !== "0", shutdowns: params.get("shutdowns") !== "0", shutdownSeconds: Number(params.get("shutdown")) || 20 }));
-    gate(!forceDemo || params.get("gate") === "1");
-  }
+  source.start(receive);
+  const local = await probeLocal();
+  if (local) fixedFeeds = dedupeFeeds([...fixedFeeds, local]);
+  const choice = stored("mafia-demo");
+  demoEnabled = forceDemo || choice === "1";
+  syncFeeds();
   game.rig.overview(true);
   (window as unknown as { __mafia: unknown }).__mafia = { game, select, get units() { return shown; }, stats: () => game.stats() };
 }
