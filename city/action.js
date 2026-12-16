@@ -106,10 +106,14 @@ export class Streets {
     const h = f.id === 'boat' ? 0.125 : opposing(f, g)
     const pos = old || point(f, h - (0.039 + Math.random() * 0.018))
     const { x, y, dir } = pos
-    const end = point(f, h + 0.061)
-    const sign = dir < 2 ? 1 : -1
-    const foe = old ? { x: x + sign * (dir % 2 ? -1 : 1) * 114, y: y + sign * 114 * slope } : end
-    const event = { x, y, dir, foe, f, g, start: t, key: car?.key, size: old?.size || 1.1, stage: -1 }
+    const reverse = old && (old.phase * 4) % 1 > 0.5
+    const foe = old
+      ? old.phase === undefined
+        ? point(f, 0.39)
+        : point(f, old.phase + (reverse ? -0.069 : 0.069), old.parked)
+      : point(f, h + 0.061)
+    const foeDir = reverse ? dir : (dir + 2) % 4
+    const event = { x, y, dir, foe, foeDir, f, g, start: t, key: car?.key, size: old?.size || 1.1, stage: -1 }
     this.fights.push(event)
     this.announce(event)
     return event
@@ -186,7 +190,7 @@ export function drawFight(p, e, t) {
     p.disc(l, h, 34, '#ff64321c', 16, '#ff8055', 1.8)
   }
   if (!e.key) vehicle(p, { family: e.f }, x, y, e.dir, e.size, 'running')
-  vehicle(p, { family: e.g }, X, Y, (e.dir + 2) % 4, 1.12, 'running', false, e.f.id === 'boat')
+  vehicle(p, { family: e.g }, X, Y, e.foeDir, 1.12, 'running', false, e.f.id === 'boat')
   if (a >= 1 && a < 3.66) {
     const frame = (a - 1) * 3.4
     const dir = Math.floor(frame) % 2 || a >= 2.8

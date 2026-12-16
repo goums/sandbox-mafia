@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { demo, decode, combine, kinds, states } from '../city/feed.js'
 import { byId, families, neighbors } from '../city/families.js'
-import { Streets, unitSize } from '../city/action.js'
+import { Streets, point, unitSize } from '../city/action.js'
 import { height } from '../city/town.js'
 
 const now = Date.parse('2026-12-16T18:43:30Z')
@@ -105,4 +105,15 @@ test('a burst of stops is staged rather than dropped or played all at once', () 
 test('running territory and vehicle scales respond to resources', () => {
   for (const f of families) assert.ok(height(f, 16) > height(f, 1))
   assert.ok(unitSize({ cpu: 8, ram: 16 }) > unitSize({ cpu: 1, ram: 4 }))
+})
+test('hits near a waterfront corner approach along the same street', () => {
+  const f = byId.get('munito')
+  const streets = new Streets(() => {}, () => {})
+  for (const phase of [0.002, 0.249, 0.251, 0.49, 0.501, 0.749, 0.751, 0.999]) {
+    const old = { ...point(f, phase), phase }
+    streets.fights = []
+    const event = streets.start(f, byId.get('briq'), 1, { key: 'unit' }, old)
+    assert.equal(event.foe.dir, old.dir)
+    assert.ok(Math.abs(event.foe.x - event.x) > 75)
+  }
 })
