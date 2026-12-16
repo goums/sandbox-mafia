@@ -70,6 +70,8 @@ export interface UnitOptions {
   parkedMinutes: number;
   /** Play the shutdown shootout when a unit stops (default true) */
   shootouts: boolean;
+  /** Random turf skirmishes between neighbouring gangs (no state change). */
+  skirmishes: boolean;
 }
 
 /** The three factories each work area must export (see src/city/index.ts, src/units/index.ts, src/fx/index.ts). */

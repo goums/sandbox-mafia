@@ -119,23 +119,20 @@ test("the source merges feeds, keeps the last good snapshot on errors, and drops
   } finally { src.stop(); globalThis.fetch = real; }
 });
 
-test("views: one feed at a time, or all merged with a feed prefix on the safehouses", () => {
+test("all feeds are one city: same zone labels share a safehouse, and an offline feed contributes nothing", () => {
   const ref = (id: string, short: string) => ({ id, label: `ci-router ${short}`, short, url: `https://${id}.example/feed.json`, origin: "seed" as const });
   const ok = (r: ReturnType<typeof ref>, p: string): FeedStatus => ({ ref: r, state: "ok", units: 3, at: 1, data: parseFeed(doc({ providers: providers(p) }), r.id) });
   const stg = ok(ref("stg", "STAGING"), "ok"), prod = ok(ref("prod", "PROD"), "auth");
   const all = mergeFeeds([stg, prod]);
   assert.equal(all.units.length, 6);
-  assert.deepEqual([...new Set(all.units.filter((u) => u.project).map((u) => u.project))].sort(), ["PROD · production", "PROD · zone-3fa2c1", "STAGING · production", "STAGING · zone-3fa2c1"]);
-  const only = mergeFeeds([stg, prod], "prod");
-  assert.equal(only.units.length, 3);
-  assert.ok(only.units.every((u) => u.feed === "prod" && !u.project?.includes("·")));
-  assert.equal(only.statuses.munito, "error");
+  assert.deepEqual([...new Set(all.units.filter((u) => u.project).map((u) => u.project))].sort(), ["production", "zone-3fa2c1"]);
+  assert.deepEqual(new Set(all.units.map((u) => u.feed)), new Set(["stg", "prod"]));
   assert.equal(all.statuses.munito, "active");
   const down: FeedStatus = { ref: ref("prod", "PROD"), state: "error", error: "no answer", units: 0 };
   const late = mergeFeeds([stg, down]);
   assert.equal(late.units.length, 3);
-  assert.ok(late.units.some((u) => u.project?.startsWith("STAGING · ")), "prefix is decided by how many feeds are configured, not by which answered");
-  assert.equal(mergeFeeds([stg, down], "prod").units.length, 0);
+  assert.equal(late.feeds.length, 2);
+  assert.equal(mergeFeeds([down]).units.length, 0);
 });
 
 test("seed feeds accept a label, and the short tag is its last word", () => {

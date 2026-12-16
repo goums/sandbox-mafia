@@ -32,19 +32,15 @@ export interface FleetUpdate {
 
 const GANG_OF: Record<FeedProviderStatus, GangStatus | undefined> = { ok: "active", disabled: "dormant", auth: "error", error: "error" };
 
-/**
- * One view of the feeds: `view` is a feed id, or "all" to merge them. When several feeds are merged the safehouses are prefixed with the feed's short name,
- * so two feeds that both have a "production" zone get two districts instead of one (decided by how many feeds are configured, not by which have answered, so the city does not reshuffle when a late feed comes online).
- */
-export function mergeFeeds(feeds: FeedStatus[], view = "all"): FleetUpdate {
-  const picked = feeds.filter((f) => f.data && (view === "all" || f.ref.id === view));
-  const prefix = view === "all" && feeds.length > 1;
+/** Every feed that has a snapshot, merged into one city. A feed that is offline or never answered simply contributes nothing. */
+export function mergeFeeds(feeds: FeedStatus[]): FleetUpdate {
+  const picked = feeds.filter((f) => f.data);
   const units: Unit[] = [];
   const by = new Map<ProviderId, FeedProviderStatus[]>();
   let recent = 0, stoppedTotal = 0;
   for (const f of picked) {
     const d = f.data!;
-    for (const u of d.units) units.push(prefix && u.project ? { ...u, project: `${f.ref.short} · ${u.project}`.slice(0, 40) } : u);
+    units.push(...d.units);
     recent = Math.max(recent, d.recentMinutes);
     for (const p of d.providers) { by.set(p.id, [...(by.get(p.id) ?? []), p.status]); stoppedTotal += p.recent; }
   }

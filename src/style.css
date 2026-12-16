@@ -75,11 +75,5 @@ body.lineup .blip { display: none !important; }
 #settings form button { font: 700 10px var(--mono); cursor: pointer; background: var(--gold); border: 0; padding: 5px 9px; border-radius: 2px; }
 #settings .err { color: #ff8aa0; } #settings code { font: 10px var(--mono); color: var(--cyan); } #settings a { color: var(--gold); word-break: break-all; }
 
-#views { display: flex; gap: 4px; flex-wrap: wrap; pointer-events: auto; max-width: 420px; }
-#views button { font: 700 10px/1 var(--mono); letter-spacing: .1em; color: #b9b3d6; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-#views button.on { color: #fff; border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255, 209, 102, .35); }
-#views i { width: 7px; height: 7px; border-radius: 50%; background: #8a86a8; } #views .up i { background: #3dff9a; box-shadow: 0 0 6px #3dff9a; } #views .stale i { background: #ffb347; } #views .down { color: #7d789a; } #views .down i { background: #ff2d4d; opacity: .7; }
-#offline { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: grid; gap: 6px; text-align: center; max-width: min(460px, 86vw); padding: 16px 20px; background: rgba(14, 10, 28, .88); border: 1px solid var(--line); border-radius: 4px; backdrop-filter: blur(6px); }
-#offline b { font: 900 13px var(--font); letter-spacing: .16em; color: var(--gold); text-transform: uppercase; } #offline span { font-size: 13px; color: #d9d3ee; } #offline small { font: 10px var(--mono); color: #8d86ab; word-break: break-all; }
 #hud [hidden] { display: none !important; }
 @media (max-height: 980px) { #board li { padding: 3px 6px; } #board .sum { padding: 6px 10px; } }

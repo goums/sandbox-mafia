@@ -116,7 +116,7 @@ function pick(cars: Driver[], { ray, near, far }: Raycaster, showcase: boolean) 
 
 /** Create one layer per city. Every class shares paint and all effects are batched. */
 export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
-  let options: UnitOptions = { parkedMinutes: DEFAULT_PARKED_MINUTES, shootouts: true };
+  let options: UnitOptions = { parkedMinutes: DEFAULT_PARKED_MINUTES, shootouts: true, skirmishes: true };
   const paint = paintMaterial();
   const traffic = new Traffic(), effects = createEffects(scene, CAPACITY);
   const incidents = new Shutdowns();

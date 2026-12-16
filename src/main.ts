@@ -25,11 +25,11 @@ let selectedId: string | null = null;
 const stored = (k: string) => localStorage.getItem(k);
 let update: FleetUpdate = { units: [], statuses: {}, stoppedTotal: 0, families: { ok: 0, configured: 0 }, feeds: [] };
 let feedStates: FeedStatus[] = [];
-let view = stored("mafia-view") ?? "all";
 let statuses: Statuses = {};
 let parkedMinutes = Number(stored("mafia-parked-min")) || 0;
 let serverParked = DEFAULT_PARKED_MINUTES;
 let shootouts = stored("mafia-shootouts") !== "0";
+let skirmishes = stored("mafia-skirmishes") !== "0";
 const effectiveParked = () => parkedMinutes || serverParked;
 installLogoFallback(document);
 const audio = createAudio();
@@ -70,14 +70,12 @@ function placeSubtitle() {
   el.style.left = `${Math.max(120, Math.min(innerWidth - 120, s.x))}px`; el.style.top = `${Math.max(90, s.y - 20)}px`;
 }
 
-const feedLabelOf = (u: Unit) => (feedStates.length > 1 ? feedStates.find((f) => f.ref.id === u.feed)?.ref.label : undefined);
-
 function select(id: string | null) {
   selectedId = id; game.select(id);
   const rap = $("rap");
   const u = id ? shown.find((x) => x.id === id) : undefined;
   if (!u) { rap.hidden = true; return; }
-  renderRap(rap, u, () => select(null), () => game.focusUnit(u.id), effectiveParked(), feedLabelOf(u));
+  renderRap(rap, u, () => select(null), () => game.focusUnit(u.id), effectiveParked());
   say(u);
 }
 
@@ -89,7 +87,7 @@ function apply() {
   const stoppedTotal = update.stoppedTotal;
   retiredCount = Math.max(0, stoppedTotal - parkedCount);
   if (selectedId && !shown.some((u) => u.id === selectedId)) select(null);
-  game.setOptions({ parkedMinutes: minutes, shootouts });
+  game.setOptions({ parkedMinutes: minutes, shootouts, skirmishes });
   game.setUnits(shown);
   game.setGangStatus(statuses);
   const live = shown.filter((u) => u.state !== "stopped");
@@ -100,7 +98,7 @@ function apply() {
   radar.set(game.layout, shown, (id) => { const p = game.positionOf(id); return p && { x: p.x, z: p.z }; });
   renderBar();
   const u = selectedId ? shown.find((x) => x.id === selectedId) : undefined;
-  if (u && !$("rap").hidden) renderRap($("rap"), u, () => select(null), () => game.focusUnit(u.id), minutes, feedLabelOf(u));
+  if (u && !$("rap").hidden) renderRap($("rap"), u, () => select(null), () => game.focusUnit(u.id), minutes);
 }
 
 function renderBar() {
@@ -126,12 +124,14 @@ function renderSettings() {
   const typed = typing?.value ?? "", focused = !!typing && document.activeElement === typing;
   const cap = update.recentMinutes;
   const opts = [5, 15, 30, 60, 120, 240].filter((m) => !cap || m <= cap || m === effectiveParked()).map((m) => `<option value="${m}" ${m === effectiveParked() ? "selected" : ""}>${m < 60 ? `${m} min` : `${m / 60} h`}</option>`).join("");
-  const rows = update.feeds.map((f) => `<li class="${feedDot(f)}" title="${esc(f.error ?? f.ref.url)}"><i></i><span>${esc(f.ref.origin === "demo" ? "Demo feed (fake)" : f.ref.label)}</span><small>${f.state === "error" ? esc(f.error ?? "error") : `${f.units} units`}</small>${f.ref.origin === "user" ? `<button data-rm="${esc(f.ref.id)}" aria-label="Remove feed">×</button>` : ""}</li>`).join("");
+  const rows = update.feeds.map((f) => `<li class="${feedDot(f)}" title="${esc(f.ref.url)}${f.error ? ` (${esc(f.error)})` : ""}"><i></i><span>${esc(f.ref.origin === "demo" ? "Demo feed (fake)" : f.ref.label)}</span><small>${f.state === "error" ? (f.data ? "stale" : "offline") : `${f.units} units`}</small>${f.ref.origin === "user" ? `<button data-rm="${esc(f.ref.id)}" aria-label="Remove feed">×</button>` : ""}</li>`).join("");
   el.innerHTML = `<h4>SETTINGS</h4>
     <label>Parked stays for <select id="s-park">${opts}</select></label>
     <p>A sandbox that stopped recently stays as a dimmed parked car or a tied-up boat for this long, then fades out.${cap ? ` Feeds only carry stops from the last ${cap} minutes.` : ""}</p>
     <label>Shutdown shootouts <input id="s-shoot" type="checkbox" ${shootouts ? "checked" : ""}></label>
     <p>When a sandbox stops, a rival pulls up for a short cartoon shootout before it parks. Sound follows the SOUND button.</p>
+    <label>Turf skirmishes <input id="s-skirm" type="checkbox" ${skirmishes ? "checked" : ""}></label>
+    <p>Now and then two neighbouring gangs trade shots at their border. Nobody changes state. Sound follows the SOUND button.</p>
     <h4>FEEDS</h4>
     <ul class="feeds">${rows || "<li><span>No feeds</span></li>"}</ul>
     <form id="s-add"><input id="s-url" type="text" placeholder="https://…/feed.json" spellcheck="false" autocomplete="off"><button>ADD</button></form>
@@ -142,6 +142,7 @@ function renderSettings() {
   if (focused) $<HTMLInputElement>("s-url").focus();
   $<HTMLSelectElement>("s-park").onchange = (e) => { parkedMinutes = Number((e.target as HTMLSelectElement).value); localStorage.setItem("mafia-parked-min", String(parkedMinutes)); apply(); };
   $<HTMLInputElement>("s-shoot").onchange = (e) => { shootouts = (e.target as HTMLInputElement).checked; localStorage.setItem("mafia-shootouts", shootouts ? "1" : "0"); apply(); };
+  $<HTMLInputElement>("s-skirm").onchange = (e) => { skirmishes = (e.target as HTMLInputElement).checked; localStorage.setItem("mafia-skirmishes", skirmishes ? "1" : "0"); apply(); };
   $<HTMLInputElement>("s-demo").onchange = (e) => { demoEnabled = (e.target as HTMLInputElement).checked; localStorage.setItem("mafia-demo", demoEnabled ? "1" : "0"); syncFeeds(); };
   const add = (text: string) => {
     const r = normalizeFeedUrl(text), err = $("s-err");
@@ -174,30 +175,9 @@ function gate(show: boolean) {
 
 function receive(feeds: FeedStatus[]) {
   feedStates = feeds;
-  if (view !== "all" && !feeds.some((f) => f.ref.id === view)) view = "all";
-  rebuild();
-}
-
-/** Re-merge the feeds for the selected view and redraw everything that depends on it. */
-function rebuild() {
-  update = mergeFeeds(feedStates, view);
+  update = mergeFeeds(feeds);
   all = update.units; statuses = update.statuses; serverParked = update.recentMinutes ?? serverParked;
-  setBadge(); renderViews(); apply(); renderSettings();
-}
-
-const offlineOf = (f: FeedStatus) => !f.data && f.state !== "loading";
-
-function renderViews() {
-  const el = $("views"), offline = $("offline");
-  const feeds = feedStates;
-  el.hidden = feeds.length < 2;
-  if (feeds.length >= 2) {
-    el.innerHTML = [`<button data-view="all" class="${view === "all" ? "on" : ""}">ALL</button>`, ...feeds.map((f) => `<button data-view="${esc(f.ref.id)}" class="${view === f.ref.id ? "on" : ""} ${f.data ? (f.state === "error" ? "stale" : "up") : offlineOf(f) ? "down" : "wait"}" title="${esc(f.ref.label)}"><i></i>${esc(f.ref.short)}${offlineOf(f) ? " · OFFLINE" : ""}</button>`)].join("");
-    for (const b of el.querySelectorAll<HTMLButtonElement>("button")) b.onclick = () => { view = b.dataset.view!; localStorage.setItem("mafia-view", view); rebuild(); };
-  }
-  const f = view === "all" ? undefined : feeds.find((x) => x.ref.id === view);
-  offline.hidden = !(f && offlineOf(f));
-  if (f && offlineOf(f)) offline.innerHTML = `<b>${esc(f.ref.label)}</b><span>isn't answering yet. It is probably not live: coming soon.</span><small>${esc(f.ref.url)} · checking again shortly${f.error ? ` (${esc(f.error)})` : ""}</small>`;
+  setBadge(); apply(); renderSettings();
 }
 
 let userFeeds: FeedRef[] = loadUserFeeds();
