@@ -1,38 +1,95 @@
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { GANG_BASE, GANG_IDS, VOICES, emblemSvg } from "../src/gangs";
+import { GANG_BASE, GANG_IDS, LOGO_SOURCES, VOICES } from "../src/gangs";
+import { emblemSvg } from "../src/gangs/emblems";
 import { emblemAtlas, emblemTexture } from "../src/gangs/emblemTexture";
+import { loadLogo, logoHtml, logoInfo, logoUrl, onLogoChange, setLogoBase } from "../src/gangs/logos";
 import type { VoiceMood } from "../src/gangs/voices";
+import type { ProviderId } from "../src/types";
 
 const moods: VoiceMood[] = ["ready", "working", "deploying", "sleeping", "busted", "retired", "annoyed"];
 const forbidden = /rockstar|gta|grand\s*theft|vice\s*city/i;
 
-test("all 13 families have distinct, compact, self-contained SVG crests", () => {
+const origins: Record<ProviderId, string[]> = {
+  boat: ["boat.dev"], munito: ["munito.ai"], briq: ["briq.cloud"], instabox: ["instabox.sh"],
+  luxor: ["luxor.ai"], agents37: ["www.agent37.com"], runcloud: ["run.cloud"], lizard: ["lizard.build"],
+  celesto: ["ik.imagekit.io", "celesto.ai"], superserve: ["www.superserve.ai"],
+  orble: ["orble.tech"], depot: ["depot.dev"], styne: ["styne.ai"],
+};
+
+test("all 13 providers have documented HTTPS logo sources on their official hosts", () => {
+  const docs = readFileSync(new URL("../LOGOS.md", import.meta.url), "utf8");
+  assert.ok(docs.includes("Not affiliated with any provider; logos are trademarks of their owners."));
   assert.equal(GANG_IDS.length, 13);
-  const crests = new Set<string>();
+  assert.deepEqual(new Set(Object.keys(LOGO_SOURCES)), new Set(GANG_IDS));
   for (const id of GANG_IDS) {
-    const svg = emblemSvg(id);
-    assert.ok(Buffer.byteLength(svg) < 2500, id);
-    assert.ok(svg.includes(GANG_BASE[id].palette.primary), id);
+    const source = LOGO_SOURCES[id];
+    assert.equal(source.id, id);
+    assert.ok(source.urls.length, id);
+    assert.ok(["dark", "light"].includes(source.plate), id);
+    assert.ok(docs.includes(`| ${GANG_BASE[id].provider} |`), id);
     assert.doesNotMatch(JSON.stringify(GANG_BASE[id]), forbidden, id);
-    assert.doesNotMatch(svg, /<script|href|url\(|<text|on\w+=/i, id);
-    assert.doesNotMatch(svg, forbidden, id);
-    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64"[^>]*>.+<\/svg>$/, id);
-    const stack: string[] = [];
-    for (const tag of svg.match(/<[^>]*>/g)!) {
-      const match = /^<(\/?)(svg|path|circle|g)((?: [\w-]+="[^"<>&]*")*)(\/?)>$/.exec(tag);
-      assert.ok(match, `${id}: invalid SVG element ${tag}`);
-      const [, closing, name, attrs, empty] = match;
-      const keys = attrs.match(/ [\w-]+=/g) ?? [];
-      assert.equal(new Set(keys).size, keys.length, `${id}: duplicate attribute`);
-      if (closing) assert.equal(stack.pop(), name, id);
-      else if (!empty) stack.push(name);
+    for (const url of source.urls) {
+      const parsed = new URL(url);
+      assert.equal(parsed.protocol, "https:");
+      assert.ok(origins[id].includes(parsed.host), url);
+      if (parsed.host === "ik.imagekit.io") assert.match(parsed.pathname, /^\/gradsflow\/celestoai\/logo\//);
+      assert.ok(docs.includes(url), url);
     }
-    assert.deepEqual(stack, [], id);
-    assert.equal(svg.replace(/<[^>]*>/g, ""), "", id);
-    crests.add(svg.replace(/#[\da-f]{6}/gi, "#"));
   }
-  assert.equal(crests.size, GANG_IDS.length);
+});
+
+test("only Orble is vendored, unchanged from the verified official SVG", () => {
+  const dir = new URL("../public/logos/", import.meta.url);
+  assert.deepEqual(GANG_IDS.filter(id => LOGO_SOURCES[id].vendored), ["orble"]);
+  assert.deepEqual(readdirSync(dir), ["orble.svg"]);
+  const svg = readFileSync(new URL("orble.svg", dir), "utf8");
+  assert.ok(Buffer.byteLength(svg) < 20_000);
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]+>[\s\S]*<\/svg>\s*$/);
+  assert.doesNotMatch(svg, /<script|href=|on\w+=/i);
+  assert.equal(createHash("sha256").update(svg).digest("hex"), "7062321abea005bb80ea5729ca37566d594cb5d5788399857c9bdf4efd188237");
+});
+
+test("DOM logos display without CORS and carry a self-contained text fallback", () => {
+  for (const id of GANG_IDS) {
+    const html = logoHtml(id, 26);
+    const svg = emblemSvg(id);
+    assert.match(html, /^<img /);
+    assert.doesNotMatch(html, /crossorigin|onerror=/i);
+    assert.ok(html.includes(`alt="${GANG_BASE[id].provider}"`));
+    assert.ok(html.includes(`src="${logoUrl(id)}"`));
+    assert.ok(html.includes(`data-fallback="data:image/svg+xml,${encodeURIComponent(svg)}"`));
+    assert.ok(svg.includes(GANG_BASE[id].palette.primary), id);
+    assert.ok(svg.includes(`&#${GANG_BASE[id].provider.toUpperCase().charCodeAt(0)};`));
+    assert.doesNotMatch(svg, /<script|href|url\(|<path|on\w+=/i, id);
+  }
+  const escaped = logoHtml("boat", 32, { alt: `A&B "name" <logo>'` });
+  assert.ok(escaped.includes(`alt="A&amp;B &quot;name&quot; &lt;logo&gt;&#39;"`));
+});
+
+test("switching to the proxy refreshes an offline logo without touching the vendored URL", async () => {
+  const changed: string[] = [];
+  const off = onLogoChange((id) => changed.push(id));
+  try {
+    const first = loadLogo("boat");
+    assert.equal(first, loadLogo("boat"));
+    assert.equal(await first, null);
+    assert.equal(logoInfo("boat").source, "fallback");
+    assert.equal(logoInfo("boat").canTexture, false);
+    assert.equal(logoInfo("boat").aspect, 1);
+    setLogoBase("./logo/");
+    assert.equal(logoUrl("boat"), "./logo/boat");
+    assert.equal(logoUrl("orble"), "/logos/orble.svg");
+    assert.notEqual(loadLogo("boat"), first);
+    assert.equal(await loadLogo("boat"), null);
+    assert.deepEqual(changed, ["boat", "boat"]);
+  } finally {
+    off();
+    setLogoBase(null);
+  }
+  assert.equal(logoUrl("boat"), LOGO_SOURCES.boat.urls[0]);
 });
 
 test("every family has a complete voice script with short, distinct lines", () => {

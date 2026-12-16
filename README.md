@@ -2,7 +2,7 @@
 
 Every sandbox you run, as a night-city crime game. A sibling of [Simbox](https://github.com/goums/simbox).
 
-Each of the 13 cloud providers is a **gang** with its own turf, colours and emblem. Each project is a **safehouse** in the gang's turf. Each sandbox is a **crew member with a ride**, sized by vCPU and RAM. Sandboxes with no project are **freelancers** in the no-man's-land block at the centre of town.
+Each of the 13 cloud providers is a **gang**, named after the provider (with a mob epithet), showing its real logo on its turf sign, car decals and scoreboard. A turf **grows with its machine count** (more blocks, a taller HQ, a wider district); a provider with no machines is a small empty storefront. Boat's units are **real boats** moored in a harbour with berths, cranes and a lighthouse. Each project is a **safehouse** in the gang's turf. Each sandbox is a **crew member with a ride**, sized by vCPU and RAM. Sandboxes with no project are **freelancers** in the no-man's-land block at the centre of town.
 
 | Sandbox state | In the city |
 |---|---|
@@ -10,7 +10,9 @@ Each of the 13 cloud providers is a **gang** with its own turf, colours and embl
 | deploying | pulling up to the safehouse, headlights on |
 | sleeping | lying low in the yard, Zzz |
 | error | busted: flashing police lights, hands up |
-| stopped | retired. Hidden by default; the **+N retired** button shows them |
+| stopped, recently | **parked**: lights off, dimmed, PARKED tag (boats are tied up), then fades out. Window: 30 min by default (`SANDBOXMAFIA_PARKED_MINUTES`, `--parked`, or the SETTINGS panel) |
+| stopped, older | retired. Hidden by default; the **+N retired** button shows them |
+| shutting down | **shutdown shootout**: a rival pulls up, cartoon shots are traded, the unit spins out and parks, sometimes an ambulance or police car drives by. Stylised, no gore, at most 2 at once. Toggle in SETTINGS; sound follows SOUND. The demo triggers one about every 20 s |
 
 Click a car for a short mob-style line in the gang's voice (Web Speech API, so it speaks in your browser) and its rap sheet. The **Biggest gang** scoreboard ranks your gangs by sandboxes running and vCPU.
 
@@ -30,6 +32,10 @@ It reads `.env` (and the environment), opens http://127.0.0.1:1931/, and shows t
 
 Options: `--env <file>`, `--port <n>`, `--no-open`. Or clone it: `npm i && npm start`.
 
+### Logos
+
+Real provider logos are used as turf signs, car decals and scoreboard icons, unmodified (scaled on a neutral plate, never recoloured). Only Orble's logo is vendored (its brand page allows it); the rest are loaded at runtime from each provider's own domain. Locally the server fetches them through a same-origin `/logo/<id>` proxy limited to a fixed list of URLs; on the hosted demo providers whose servers block cross-origin use show a monogram on 3D surfaces and the real logo in the page UI. If a logo cannot load, a plain initial is shown instead. Sources, terms and notes per provider: [LOGOS.md](LOGOS.md). Not affiliated with any provider; logos are trademarks of their owners.
+
 ### Keys stay on your machine
 
 - A small Node server reads your keys and calls each provider's list API itself. **The browser only receives the normalised fleet JSON, never a key.**
@@ -43,7 +49,7 @@ The 13 provider adapters, `.env` handling, running-only filtering and caps come 
 
 ## Controls
 
-WASD or arrows or drag: move. Wheel or pinch: zoom. Q/E or right-drag: rotate. Home: whole city. Click a car: voice and rap sheet. Click the radar to fly there; click a gang in the scoreboard to fly to its turf. URL options: `?demo=1` (force the demo), `?lineup=1` (all 13 gangs side by side), `?scale=1.5` (more fake units), `?quality=low|medium|high`.
+WASD or arrows or drag: move. Wheel or pinch: zoom. Q/E or right-drag: rotate. Home: whole city. Click a car: voice and rap sheet. Click the radar to fly there; click a gang in the scoreboard to fly to its turf. URL options: `?demo=1` (force the demo), `?shutdowns=0` (no demo shutdowns), `?recent=MIN` (parked window), `?lineup=1` (all 13 gangs side by side), `?scale=1.5` (more fake units), `?quality=low|medium|high`.
 
 ## The score
 

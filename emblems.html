@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Family crests · Sandbox Mafia</title>
+    <title>Provider marks · Sandbox Mafia</title>
     <style>
       * { box-sizing: border-box; }
       :root { color-scheme: dark; background: #080a11; color: #f4f4ff; font-family: Arial, sans-serif; }
@@ -26,11 +26,10 @@
       }
       h2 { font-size: 21px; letter-spacing: -.04em; }
       small { color: var(--ink); }
-      .large { width: min(100%, 256px); margin: 12px auto; filter: drop-shadow(0 8px 8px #0006); }
-      svg { display: block; width: 100%; }
-      .samples { padding: 8px 0; border-block: 1px solid #ffffff12; }
-      figure { gap: 10px; }
-      .samples svg { width: var(--size); }
+      .samples { padding: 20px 0; border-bottom: 1px solid #ffffff12; }
+      figure { flex-direction: column; gap: 10px; min-width: 0; }
+      .samples :is(img, canvas, svg) { max-width: 100%; height: auto; aspect-ratio: 1; }
+      .samples svg, .samples canvas { width: 80px; }
       .controls { gap: 8px; margin-top: 14px; }
       select, button { border: 1px solid #40455a; color: inherit; background: #191c2b; border-radius: 4px; cursor: pointer; padding: 9px; flex: 1; }
       button { background: var(--ink); color: #090a11; border-color: var(--ink); }
@@ -39,21 +38,23 @@
       aside { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px; }
       aside h2 { margin-bottom: 8px; }
       aside small { color: #8f98af; }
-      canvas {
+      aside canvas {
         max-width: 100%; height: auto;
         background: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px);
         background-size: 25% 25%; border: 1px solid #252835; border-width: 0 1px 1px 0;
       }
       @media (max-width: 720px) { aside { grid-column: 1 / -1; padding: 20px 0; } }
-      @media (max-width: 400px) { .samples { flex-wrap: wrap; } article { padding: 12px; } header small { font-size: 10px; } }
+      footer { margin-top: 28px; color: #c7cedb; font-size: 14px; }
+      @media (max-width: 400px) { article { padding: 12px; } header small, figcaption { font-size: 10px; } }
     </style>
   </head>
   <body>
     <header>
-      <div><p>Sandbox Mafia / Street directory</p><h1>Family crests</h1></div>
-      <small>13 families / 7 moods / 24 · 64 · 256 px</small>
+      <div><p>Sandbox Mafia / Street directory</p><h1>Provider marks</h1></div>
+      <small>13 providers / DOM · WebGL · Fallback</small>
     </header>
     <main></main>
+    <footer>Not affiliated with any provider; logos are trademarks of their owners.</footer>
     <script type="module" src="./src/gangs/sheet.ts"></script>
   </body>
 </html>

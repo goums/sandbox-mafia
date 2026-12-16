@@ -1,8 +1,9 @@
 import {
   BoxGeometry, Color, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry,
 } from "three";
-import type { CityLayout } from "../layout";
+import type { CityLayout, Harbor } from "../layout";
 import { Batch, type CityArt, Effect } from "./batch";
+import { marina } from "./marina";
 import { random } from "./textures";
 
 const girder = "#42495f", dark = "#171b32", gold = "#ffc574";
@@ -22,26 +23,38 @@ function bay(art: CityArt, shore: number) {
       vec2 p = bayPos;
       float t = cityTime;
       float wave = sin(p.x*.68 + t*.82 + sin(p.y*1.24)) + cos(p.y*2.51-t);
-      float chop = sparkle(floor(p*vec2(.87,5.32) + vec2(t*.45,wave*.55)));
+      vec2 cell = p*vec2(1.36,6.53) + vec2(t*.45 + wave*.51,wave*.55);
+      float chop = mix(sparkle(floor(cell)), sparkle(floor(cell) + vec2(1.,0.)),smoothstep(0.,1.,fract(cell.x)));
       float band = abs(sin(p.x * .179 + wave*.085 + .21*chop + .58*sin(p.x*.18) + .78*cos(p.x*.065)));
       float shine = pow(1.-band,3.7) * (.07 + .84 * pow(chop,3.)) * (.57 + .43*sin(p.y*.08 + p.x*1.52));
       vec3 light = mix(vec3(.07,.48,.98), vec3(.98,.24,.07), .5+.5*sin(p.x*.055+1.6));
-      diffuseColor.rgb = vec3(.005,.014,.041) + shine*light + vec3(.009,.022,.042)*chop*(1.+.49*wave);
+      float wake = smoothstep(.77,.99,sin(wave*.78 + p.y*2.7 + sin(p.x*.27 + t)));
+      diffuseColor.rgb = vec3(.003,.016,.052) + shine*light + vec3(.009,.025,.048)*chop*(1.+.49*wave)
+        + vec3(.013,.037,.055) * wake * chop;
     `);
   };
-  const mesh = new Mesh(new PlaneGeometry(900, 400), material);
-  mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, -.72, shore - 200);
+  const mesh = new Mesh(new PlaneGeometry(1280, 830), material);
+  mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, 0, shore - 415);
   return mesh;
 }
 
-function docks(b: Batch, shore: number) {
+function docks(b: Batch, harbor: Harbor) {
   const r = random(943);
-  b.box(0, -.39, shore + .57, 500, 1.25, 1.19, girder);
-  b.box(0, -.32, shore - 135, 565, 1.5, 170, dark);
-  b.box(0, .47, shore - 50.5, 565, .46, 1.13, girder);
+  const { rect, shoreZ } = harbor, shore = shoreZ - 10;
+  for (const s of [-1, 1]) {
+    const edge = s < 0 ? rect.x0 : rect.x1;
+    const w = 320 - s * edge, cx = edge + s * w / 2;
+    b.box(cx, -.39, shore + .57, w, 1.25, 1.19, girder);
+    b.box(cx, -.13, shore + 5, w, .34, 10.03, "#283144");
+    b.box(cx, -.32, shore - 135, w, 1.5, 170, dark);
+    b.box(cx, .47, shore - 50.5, w, .46, 1.13, girder);
+    b.box(edge + s * .61, .55, shore - 135, .95, .63, 170, girder);
+    for (let k = 0; k < 14; k++) b.box(edge + s * .81, 1.02, shore - 52 - 12 * k, .43, .42, .43, gold, 1.5);
+  }
   for (const s of [-1, 1]) b.box(s * 237, -.32, shore - 25, 119, 1.28, 50.1, dark);
   for (let i = -11; i <= 11; i++) {
     const x = i * 17.55;
+    if (x > rect.x0 - 9 && x < rect.x1 + 9) continue;
     b.box(x + 5, .98, shore - 50.69, 1.08, .62, .72, gold, 1.2);
     b.box(x, .54, shore + .62, .55, 1.22, .55, girder);
     b.box(x, 1.21, shore + .62, .56, .31, .51, gold, 2.2);
@@ -69,7 +82,7 @@ function docks(b: Batch, shore: number) {
         b.box(cx + edge * 2, 1.12, z, .108, .26, 10.64, "#704752");
         b.box(cx + edge * 1.92, 1.33, z - 4.81, .28, .27, .26, edge > 0 ? "#8eff97" : "#ff6561", 1.8);
       }
-      b.pool(cx + 2.8, -.5, z, 3, 14, gold, .45, "wet");
+      b.pool(cx + 2.8, .09, z, 3, 14, gold, .45, "wet");
     }
   }
 }
@@ -85,6 +98,7 @@ function skyline(b: Batch, layout: CityLayout) {
       const cx = across ? i : s * (x1 + offset + r() * 6);
       const cz = across ? s * (z1 + offset + r() * 6) : i;
       const w = 8 + r() * 10, d = 10 + r() * 8, h = 8 + r() * (16 + row * 13);
+      if (across && s < 0 && cx + w / 2 > layout.harbor.rect.x0 && cx - w / 2 < layout.harbor.rect.x1) continue;
       const color = ["#181c36", "#252a47", "#1d203f", "#222d4b"][Math.floor(r() * 4)];
       b.box(cx, h / 2 - 1, cz, w, h + 2, d, color);
       b.box(cx, h + 1, cz, w * .65, 2.21, d * .55, color);
@@ -101,10 +115,19 @@ function skyline(b: Batch, layout: CityLayout) {
   }
 }
 
-function viaduct(b: Batch, x: number, z: number) {
+function viaduct(b: Batch, x: number, z: number, harbor: Harbor) {
   for (const s of [-1, 1]) for (const across of [true, false]) {
     const length = 2 * (across ? x : z);
     function block(u: number, y: number, v: number, w: number, h: number, d: number, color: string, power = 0) {
+      if (across && s < 0) {
+        const { x0, x1 } = harbor.rect;
+        const left = u - w / 2, right = u + w / 2;
+        if (right > x0 && left < x1) {
+          if (left < x0) b.box((left + x0) / 2, y, z * s + v, x0 - left, h, d, color, power);
+          if (right > x1) b.box((right + x1) / 2, y, z * s + v, right - x1, h, d, color, power);
+          return;
+        }
+      }
       if (across) b.box(u, y, z * s + v, w, h, d, color, power);
       else b.box(x * s + v, y, u, d, h, w, color, power);
     }
@@ -121,9 +144,30 @@ function viaduct(b: Batch, x: number, z: number) {
       block(i, 8.84, 3.87, .54, .24, .43, gold, 2.41);
     }
   }
+  for (const s of [-1, 1]) {
+    const end = s < 0 ? harbor.rect.x0 : harbor.rect.x1, base = end + s * 3.02;
+    b.box(base, 2.75, -z, 5.86, 5.55, 10.57, girder);
+    b.box(base, 6.15, -z, 5.91, .27, 10.68, "#374864");
+    for (const edge of [-1, 1]) {
+      const cz = -z + edge * 4.78;
+      b.box(base, 9.51, cz, 1.36, 16.12, 1.63, "#41516d");
+      b.box(base - s * .76, 13.09, cz, .21, 8.33, .36, "#71b6ff", 1.37);
+      b.box(base, 17.66, cz, 1.51, .36, 1.74, gold, 1.64);
+      b.solid("gem", base, 18.19, cz, .64, .77, .64, "#ff3f2d", 3.35, Effect.Beacon);
+      b.beam(base, 16.97, cz, base + s * 13, 6.49, cz, .16, girder);
+      b.beam(base, 16.97, cz, end - s * 2.49, 14.02, cz, .16, girder);
+    }
+    b.box(base, 16.21, -z, 1.15, 1.21, 9.69, girder);
+    for (let i = -4; i <= 4; i++) {
+      const cz = -z + i * .91;
+      b.beam(end + s * .82, 6.19, cz, end - s * 2.49, 14.02, cz, .92, "#35435e");
+      b.box(end - s * 2.49, 14.07, cz, .99, .68, .91, i % 2 ? "#ffad48" : dark, i % 2 ? .79 : 0);
+    }
+    b.pool(base, .066, -z + 3.21, 7, 21, "#6093d9", .53, "wet");
+  }
 }
 
-function traffic(art: CityArt, x: number, z: number) {
+function traffic(art: CityArt, x: number, z: number, harbor: Harbor) {
   const material = new MeshBasicMaterial();
   material.onBeforeCompile = shader => {
     shader.uniforms.cityTime = art.time;
@@ -134,7 +178,9 @@ function traffic(art: CityArt, x: number, z: number) {
       float shift = mod(cityTime * (13. + mod(float(gl_InstanceID), 7.)) * lane, limit*2.);
       if (instanceMatrix[0][0] > 1.) {
         float start = instanceMatrix[3].x;
-        transformed.x += (mod(start+shift+limit,2.*limit)-limit-start)/instanceMatrix[0][0];
+        float cx = mod(start+shift+limit,2.*limit)-limit;
+        if (instanceMatrix[3].z < 0. && cx > ${harbor.rect.x0.toFixed(2)} && cx < ${harbor.rect.x1.toFixed(2)}) transformed = vec3(0.);
+        transformed.x += (cx-start)/instanceMatrix[0][0];
       } else {
         float start = instanceMatrix[3].z;
         transformed.z += (mod(start+shift+limit,2.*limit)-limit-start)/instanceMatrix[2][2];
@@ -154,11 +200,12 @@ function traffic(art: CityArt, x: number, z: number) {
 
 /** Water, ferry basin, elevated ring road and a layered skyline beyond the playable blocks. */
 export function harbor(b: Batch, layout: CityLayout) {
-  const { x1, z1, z0 } = layout.bounds;
-  docks(b, z0 - 10);
+  const { x1, z1 } = layout.bounds;
+  docks(b, layout.harbor);
+  marina(b, layout);
   skyline(b, layout);
-  viaduct(b, x1 + 16, z1 + 16);
-  const water = bay(b.art, z0 - 10), cars = traffic(b.art, x1 + 16, z1 + 16);
+  viaduct(b, x1 + 16, z1 + 16, layout.harbor);
+  const water = bay(b.art, layout.harbor.shoreZ), cars = traffic(b.art, x1 + 16, z1 + 16, layout.harbor);
   b.group.add(water, cars);
   return () => {
     cars.dispose(); cars.geometry.dispose(); cars.material.dispose();

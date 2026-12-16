@@ -2,6 +2,8 @@ import { Vector3 } from "three";
 import type { CityLayout, Safehouse, StreetNode, UnitSlot, Vec2 } from "../layout";
 import type { Unit } from "../types";
 import { rideOf } from "../ui/flavor";
+import { berthApproach, harborLoop } from "./harbor";
+import { parkedInfo, PARKED_FADE_MS } from "../parked";
 
 const LANE = 1.3;
 const TAU = Math.PI * 2;
@@ -15,7 +17,8 @@ function phaseOf(id: string) {
 
 interface Waypoint extends Vec2 { distance: number; bend: boolean }
 
-function roundPath(points: Vec2[]) {
+/** Round the corners of a polyline and mark distance along it. */
+export function roundPath(points: Vec2[]) {
   const path: Waypoint[] = [];
   function add(x: number, z: number, bend = false) {
     const prev = path[path.length - 1];
@@ -50,11 +53,11 @@ function lanes(nodes: Vec2[], loop = false) {
 
 function circuit(layout: CityLayout, house: Safehouse, seed: number) {
   const road = layout.streets, area = road.nodesOfTurf(house.gang), origin = road.nodes[house.accessNode];
-  const east = area[area.length - 1].i, south = area[area.length - 1].j;
+  const east = area[area.length - 1].i, south = area[area.length - 1].j, north = Math.max(1, area[0].j);
   const i = origin.i + 1 + Math.floor((east - origin.i) * ((seed * 17) % 1));
-  const j = origin.j < south && seed < 0.5
+  const j = origin.j < south && (seed < 0.5 || origin.j === north)
     ? origin.j + 1 + Math.floor((south - origin.j) * ((seed * 31) % 1))
-    : origin.j - 1 - Math.floor((origin.j - area[0].j) * ((seed * 31) % 1));
+    : origin.j - 1 - Math.floor((origin.j - north) * ((seed * 31) % 1));
   const corners = [origin, road.nodeAt(i, origin.j), road.nodeAt(i, j), road.nodeAt(origin.i, j)];
   const [a, b, c, d] = lanes(corners, true);
   const stop = { x: house.apron.x, z: a.z };
@@ -68,11 +71,20 @@ function circuit(layout: CityLayout, house: Safehouse, seed: number) {
 function outside(layout: CityLayout, node: StreetNode): Vec2 {
   const { cols, rows } = layout.streets;
   const dx = node.i === 0 ? -1 : node.i === cols - 1 ? 1 : 0;
-  const dz = node.j === 0 ? -1 : node.j === rows - 1 ? 1 : 0;
+  const dz = dx ? 0 : node.j === rows - 1 ? 1 : 0;
   return { x: node.x + dx * 9, z: node.z + dz * 9 };
 }
 
-function driveway(slot: UnitSlot, home: Safehouse): Vec2[] {
+function landBorder(layout: CityLayout, node: StreetNode) {
+  const road = layout.streets, border = road.nearestBorderNode(node);
+  if (border.j !== 0) return border;
+  const east = road.cols - 1 - node.i, south = road.rows - 1 - node.j;
+  if (south < Math.min(node.i, east)) return road.nodeAt(node.i, road.rows - 1);
+  return road.nodeAt(node.i < east ? 0 : road.cols - 1, node.j);
+}
+
+/** The final approach stays in the open apron south of a safehouse. */
+export function driveway(slot: UnitSlot, home: Safehouse): Vec2[] {
   if (home.gang === "free") return [slot];
   const street = home.lot.z + 10;
   return [
@@ -83,7 +95,7 @@ function driveway(slot: UnitSlot, home: Safehouse): Vec2[] {
 }
 
 function arrive(layout: CityLayout, home: Safehouse, slot: UnitSlot) {
-  const road = layout.streets, door = road.nodes[home.accessNode], border = road.nearestBorderNode(door);
+  const road = layout.streets, door = road.nodes[home.accessNode], border = landBorder(layout, door);
   const nodes: Vec2[] = [outside(layout, border), ...road.route(border.id, door.id)];
   return roundPath([...lanes(nodes), ...driveway(slot, home)]);
 }
@@ -92,9 +104,9 @@ interface YardLane { rx: number; rz: number; z: number; speed: number }
 
 /** Reserve evenly spaced places around the yard, leaving the back rows free for parked cars. */
 export function arrangeYard(drivers: Driver[], clock: number) {
-  const free = drivers.filter(d => d.home.gang === "free" && !d.removed);
+  const free = drivers.filter(d => !d.boat && d.home.gang === "free" && !d.removed);
   if (!free.length) return;
-  const count = free[0].home.unitIds.length;
+  const count = free.length;
   const limit = count <= 40 ? 22 : count <= 48 ? 18 : count <= 60 ? 13 : 0;
   const roaming = free.filter(d => d.unit.state === "running").sort((a, b) => a.slot.index - b.slot.index);
   const n = Math.min(limit, roaming.length);
@@ -121,6 +133,13 @@ export class Driver {
   speed = 0;
   fade = 1;
   dust = 0;
+  cold = false;
+  action: "rival" | "victim" | "spin" | null = null;
+  cooldown = 0;
+  private expires = 0;
+  private fadeWindow = 0;
+  private harbor: CityLayout["harbor"];
+  private mooring: Waypoint[] = [];
   mode: "park" | "arrival" | "exit" | "cruise" | "pullout" | "yard" | "retire" = "park";
   private path: Waypoint[] = [];
   private loop: Waypoint[] = [];
@@ -133,22 +152,38 @@ export class Driver {
   private joinedYard = false;
 
   constructor(public unit: Unit, public slot: UnitSlot, public home: Safehouse, layout: CityLayout, fresh: boolean, showcase: boolean) {
+    this.unit = { ...unit };
     this.seed = phaseOf(unit.id);
     this.tier = rideOf(unit).tier;
+    this.harbor = layout.harbor;
     this.reset(layout, fresh, showcase);
   }
 
   get removed() { return this.mode === "retire" || this.mode === "exit"; }
   get parked() { return this.mode === "park" || this.wait > 0; }
-  get onRoad() { return this.mode === "cruise" || this.mode === "arrival" || this.mode === "pullout" || this.mode === "exit"; }
+  get boat() { return this.slot.berth; }
+  get onRoad() { return !this.boat && !this.action && (this.mode === "cruise" || this.mode === "arrival" || this.mode === "pullout" || this.mode === "exit"); }
+
+  classify(minutes: number, now: number) {
+    const info = parkedInfo(this.unit, minutes, now);
+    this.cold = info?.kind === "parked";
+    this.expires = now + (info?.leftMs ?? 0);
+    this.fadeWindow = Math.min(PARKED_FADE_MS, minutes * 60_000);
+    if (info && !this.action) this.fade = info.alpha;
+  }
+
+  age(now: number) {
+    if (this.cold && !this.action && !this.removed) this.fade = clamp((this.expires - now) / this.fadeWindow, 0, 1);
+  }
 
   sync(unit: Unit, slot: UnitSlot, home: Safehouse, layout: CityLayout, showcase: boolean) {
     const moved = slot.x !== this.slot.x || slot.z !== this.slot.z || slot.heading !== this.slot.heading || home.id !== this.home.id;
     const changed = unit.state !== this.unit.state;
     this.slot = slot;
     this.home = home;
-    this.unit = unit;
+    this.unit = { ...unit };
     this.tier = rideOf(unit).tier;
+    if (this.action) return;
     if (moved || this.removed) this.reset(layout, false, showcase);
     else if (changed && !showcase) {
       if (unit.state === "running") {
@@ -159,17 +194,20 @@ export class Driver {
   }
 
   reset(layout: CityLayout, fresh: boolean, showcase: boolean) {
+    this.harbor = layout.harbor;
+    this.action = null;
     this.fade = 1;
     this.wait = this.dust = this.speed = 0;
     this.park(showcase);
     if (showcase) return;
     if (this.unit.state === "running") this.prepareLoop(layout);
     if (this.unit.state === "deploying" || (fresh && this.unit.state !== "stopped" && this.unit.state !== "stopping")) {
-      const path = arrive(layout, this.home, this.slot);
+      const path = this.boat ? roundPath(berthApproach(this.harbor, this.slot)) : arrive(layout, this.home, this.slot);
       this.follow("arrival", path, fresh ? 0 : this.seed * 0.85);
       this.fade = fresh ? 0 : 1;
     } else if (this.unit.state === "running") {
-      if (this.home.gang === "free") this.roam(0);
+      if (this.boat) this.follow("cruise", this.loop, (this.slot.index * 0.30901699 + 0.06) % 1);
+      else if (this.home.gang === "free") this.roam(0);
       else this.follow("cruise", this.loop, this.seed);
     }
   }
@@ -177,6 +215,14 @@ export class Driver {
   depart(layout: CityLayout) {
     if (this.unit.state === "stopped" || this.unit.state === "stopping") {
       this.mode = "retire";
+      return;
+    }
+    if (this.boat) {
+      const { x, z } = this.position;
+      const path = this.mode === "park" ? berthApproach(this.harbor, this.slot).reverse() :
+        [{ x, z }, { x, z: this.harbor.rect.z0 + 0.5 }];
+      this.wait = 0;
+      this.follow("exit", roundPath(path));
       return;
     }
     const road = layout.streets;
@@ -187,18 +233,27 @@ export class Driver {
       node = road.nodeAt(clamp(Math.round((x - layout.bounds.x0) / layout.pitch), 0, road.cols - 1),
         clamp(Math.round((z - layout.bounds.z0) / layout.pitch), 0, road.rows - 1));
     }
-    const border = road.nearestBorderNode(node);
+    const border = landBorder(layout, node);
     this.wait = 0;
     const path = roundPath([...start, ...lanes([...road.route(node.id, border.id), outside(layout, border)])]);
     this.follow("exit", path);
   }
 
   private prepareLoop(layout: CityLayout) {
-    if (this.home.gang !== "free") this.loop = circuit(layout, this.home, this.seed);
+    if (this.boat) {
+      this.shippingLane(1);
+    } else if (this.home.gang !== "free") this.loop = circuit(layout, this.home, this.seed);
+  }
+
+  shippingLane(ships: number, phase?: number) {
+    this.loop = roundPath(harborLoop(this.harbor, this.slot, ships));
+    this.mooring = roundPath(berthApproach(this.harbor, this.slot, this.loop[0]));
+    if (phase !== undefined) this.follow("cruise", this.loop, phase);
   }
 
   private pullOut() {
-    if (this.home.gang === "free") this.mode = "yard";
+    if (this.boat) this.follow("pullout", roundPath([...this.mooring].reverse()));
+    else if (this.home.gang === "free") this.mode = "yard";
     else this.follow("pullout", roundPath([...driveway(this.slot, this.home).reverse(), this.loop[0]]));
   }
 
@@ -208,10 +263,11 @@ export class Driver {
     this.sample(1);
   }
 
-  private park(showcase: boolean) {
+  park(showcase = false) {
+    this.wait = 0;
     this.mode = "park";
     this.position.set(this.slot.x, 0.8, this.slot.z);
-    this.heading = this.slot.heading + (!showcase && this.unit.state === "error" ? (this.seed < 0.5 ? -0.23 : 0.23) : 0);
+    this.heading = this.slot.heading + (!this.boat && !showcase && this.unit.state === "error" ? (this.seed < 0.5 ? -0.23 : 0.23) : 0);
     this.speed = 0;
   }
 
@@ -255,6 +311,7 @@ export class Driver {
   }
 
   advance(dt: number, headway = 1) {
+    if (this.action) return;
     this.angle += dt * (this.yardLane?.speed ?? 0.31);
     this.dust = Math.max(0, this.dust - dt * 1.3);
     if (this.mode === "retire") { this.fade = Math.max(0, this.fade - dt * 1.8); return; }
@@ -264,8 +321,9 @@ export class Driver {
     const end = this.path[this.path.length - 1].distance, remaining = end - this.progress;
     const toTurn = this.path[this.next].distance - this.progress;
     const turn = this.path[this.next].bend ? clamp((toTurn - 1) / 5, 0.43, 1) : 1;
-    const braking = this.mode === "arrival" || (this.mode === "cruise" && this.lap % 3 === 0);
-    const target = (6.4 + this.seed * 3.7) * headway * Math.min(turn, braking ? clamp(remaining / 7, 0.19, 1) : 1);
+    const braking = this.mode === "arrival" || (!this.boat && this.mode === "cruise" && this.lap % 3 === 0);
+    const pace = this.boat ? (this.mode === "cruise" ? 4.3 : 7.5) : 6.4 + this.seed * 3.7;
+    const target = pace * headway * Math.min(this.boat ? 1 : turn, braking ? clamp(remaining / 7, 0.19, 1) : 1);
     this.speed += (target - this.speed) * Math.min(1, dt * 4);
     this.progress = Math.min(end, this.progress + this.speed * dt);
     this.sample(1 - Math.exp(-dt * 14));
@@ -275,8 +333,16 @@ export class Driver {
     if (this.mode === "arrival") {
       this.park(false);
       this.dust = 1;
-      if (this.unit.state === "running") this.pullOut();
+      if (this.unit.state === "running") {
+        this.pullOut();
+        if (this.boat) this.wait = 4 + 3 * this.seed;
+      }
     } else {
+      if (this.boat && this.mode === "cruise") {
+        if (++this.lap % 2 === 0) this.follow("arrival", this.mooring);
+        else this.follow("cruise", this.loop);
+        return;
+      }
       if (this.mode === "cruise" && this.lap++ % 3 === 0) { this.wait = 2.5 + this.seed * 2; this.speed = 0; }
       this.follow("cruise", this.loop);
     }

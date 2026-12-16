@@ -15,7 +15,7 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
-    "simbox": "github:goums/simbox#3fe0609"
+    "simbox": "github:goums/simbox#37215d9"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

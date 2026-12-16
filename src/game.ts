@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { createCameraRig, type CameraRig } from "./camera";
-import type { CityRenderer, FxPipeline, GangStatus, UnitLayer } from "./contracts";
+import type { CityRenderer, FxPipeline, GangStatus, UnitLayer, UnitOptions } from "./contracts";
+import type { Audio } from "./audio";
 import { createCity } from "./city";
 import { createFx } from "./fx";
 import { createUnitLayer } from "./units";
@@ -11,6 +12,7 @@ export interface GameOptions {
   container: HTMLElement;
   onPick(unitId: string | null, ev: PointerEvent): void;
   onHover(unitId: string | null): void;
+  audio?: Audio;
 }
 
 export interface Game {
@@ -18,6 +20,7 @@ export interface Game {
   layout: CityLayout;
   setUnits(units: Unit[]): void;
   setGangStatus(status: Partial<Record<ProviderId, GangStatus>>): void;
+  setOptions(o: UnitOptions): void;
   select(id: string | null): void;
   highlightTurf(id: TurfId | null): void;
   focusUnit(id: string): void;
@@ -50,7 +53,7 @@ export function createGame(opts: GameOptions): Game {
   );
   const camera: PerspectiveCamera = rig.camera;
   city = createCity({ scene, renderer });
-  units = createUnitLayer({ scene, renderer });
+  units = createUnitLayer({ scene, renderer, sfx: (name, at) => opts.audio?.play(name, at) });
   units.setCamera?.(camera);
   fx = createFx({ renderer, scene, camera });
 
@@ -84,6 +87,7 @@ export function createGame(opts: GameOptions): Game {
     const time = (now - t0) / 1000;
     const c0 = performance.now();
     rig.update(dt);
+    if (opts.audio) opts.audio.setListener(rig.camera.position.x, rig.camera.position.z, rig.camera.position.y);
     city.update(dt, time);
     units.update(dt, time);
     for (const f of frameFns) f(dt);
@@ -100,11 +104,12 @@ export function createGame(opts: GameOptions): Game {
     setUnits(list) {
       latest = list;
       layout = planner.plan(list);
-      const key = layout.houses.map((h) => `${h.id}:${h.label}:${h.lot.id}:${h.overflow}`).join("|");
+      const key = layout.turfs.map((t) => t.tier).join("") + "|" + layout.houses.map((h) => `${h.id}:${h.label}:${h.lot.id}:${h.overflow}`).join("|");
       if (key !== houseKey) { houseKey = key; city.setLayout(layout); rig.setBounds(layout); }
       units.setUnits(list, layout);
     },
     setGangStatus: (s) => city.setGangStatus(s),
+    setOptions: (o) => units.setOptions?.(o),
     select: (id) => units.setSelected(id),
     highlightTurf: (id) => city.setHighlightedTurf(id as ProviderId | "free" | null),
     focusUnit(id) { const p = units.positionOf(id); if (p) rig.flyTo(p.x, p.z, 48); },
@@ -114,7 +119,7 @@ export function createGame(opts: GameOptions): Game {
       if (!list) { units.setShowcase?.(false); units.setUnits(latest, layout); return []; }
       const perRow = Math.ceil(list.length / 2), spacing = 9.2, rowGap = 13;
       const placed = list.map((u, i) => { const row = i < perRow ? 0 : 1, k = row ? i - perRow : i, n = row ? list.length - perRow : perRow; return { id: u.id, x: (k - (n - 1) / 2) * spacing, z: -9 + row * rowGap }; });
-      const bySlot = new Map(placed.map((p) => [p.id, { unitId: p.id, houseId: "lineup", x: p.x, z: p.z, heading: 0.55, index: 0 }] as const));
+      const bySlot = new Map(placed.map((p) => [p.id, { unitId: p.id, houseId: "lineup", x: p.x, z: p.z, heading: 0.55, index: 0, berth: p.id.startsWith("boat:") }] as const));
       const lineupLayout: CityLayout = { ...layout, slotOf: (id) => bySlot.get(id), houseOf: () => undefined };
       units.setShowcase?.(true);
       units.setUnits(list, lineupLayout);

@@ -93,6 +93,12 @@ export function paintMaterial() {
         if (f == ${Finish.Blue}) color = vec3(.012,.24,1.) * (.27 + (1.-status.w) * 6.);
         if (f == ${Finish.Hub}) color = vec3(.13,.18,.24) + neon * .21;
         if (f == ${Finish.Amber}) color = vec3(1.,.27,.012) * (.15 + status.x * 2.3);
+        if (f == ${Finish.Port}) color = vec3(1.,.004,.012) * (.2 + status.x * 3.7);
+        if (f == ${Finish.Starboard}) color = vec3(.004,1.,.39) * (.2 + status.x * 3.7);
+        if (f == ${Finish.Timber}) color = vec3(.32,.155,.076) * (.38 + key);
+        if (f == ${Finish.Ivory}) color = vec3(.61,.74,.96) * (.37 + key * .65) + light;
+        if (f == ${Finish.Rescue}) color = vec3(.85,.025,.026) * (.4 + key);
+        if (f == ${Finish.Beacon}) color = vec3(1.,.01,.027) * (.21 + status.w * 6.);
         tile = mix(decal.xy, decal.zw, uv);
         faceUV = uv;
         flags = vec4(finish, status.y, status.z, normal.z > .23 ? status.x : 0.);
@@ -110,7 +116,7 @@ export function paintMaterial() {
         if (finish == ${Finish.Badge}) {
           vec4 stamp = texture2D(crests, tile);
           c *= mix(.44, 1., smoothstep(.26,.51,length(faceUV - .5)));
-          c = mix(c, stamp.rgb * 1.13, stamp.a);
+          c = mix(c, stamp.rgb, stamp.a);
         }
         if (finish == ${Finish.Hood}) {
           vec4 stripe = texture2D(hoods, tile);
@@ -126,7 +132,8 @@ export function paintMaterial() {
           float streak = faceUV.x + .44 * faceUV.y;
           c += vec3(.073,.11,.17) * (1. - smoothstep(.034,.06,abs(streak-.42)));
         }
-        if (flags.y > .5) c = vec3(.037,.043,.057) + dot(c, vec3(.12,.24,.04));
+        if (flags.y > 1.5) c = mix(c,vec3(.64,.85,1.) * dot(c,vec3(.22,.7,.08)),.55) * .48 + vec3(.008,.016,.033);
+        else if (flags.y > .5) c = vec3(.037,.043,.057) + dot(c, vec3(.12,.24,.04));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -164,16 +171,19 @@ export class ModelBatch {
     scene.add(mesh);
   }
 
-  put(d: Driver, x: number, y: number, z: number, h: number, lights: boolean, phase: number, scale = 1) {
+  put(d: Driver, x: number, y: number, z: number, h: number, lights: boolean, phase: number, scale = 1, roll = 0, alpha = d.fade) {
     const i = this.mesh.count++, c = Math.cos(h) * scale, s = Math.sin(h) * scale;
-    this.transform.set(c,0,s,x, 0,scale,0,y, -s,0,c,z, 0,0,0,1);
+    const u = Math.cos(roll), v = Math.sin(roll);
+    this.transform.set(c*u,-c*v,s,x, scale*v,scale*u,0,y, -s*u,s*v,c,z, 0,0,0,1);
     this.mesh.setMatrixAt(i, this.transform);
     const { primary, secondary, neon, rect } = liveries.get(d.unit.provider)!;
     this.primary.setXYZ(i, primary.r, primary.g, primary.b);
     this.secondary.setXYZ(i, secondary.r, secondary.g, secondary.b);
     this.neon.setXYZ(i, neon.r, neon.g, neon.b);
-    this.decal.setXYZW(i, rect[0], rect[1], rect[2], rect[3]);
-    this.status.setXYZW(i, +lights, +(!lights && d.unit.state === "stopped"), d.fade, phase);
+    if (d.boat && d.parked && c < 0) this.decal.setXYZW(i, rect[2], rect[3], rect[0], rect[1]);
+    else this.decal.setXYZW(i, rect[0], rect[1], rect[2], rect[3]);
+    const stopped = !lights && d.unit.state === "stopped" && !d.action;
+    this.status.setXYZW(i, +lights, stopped ? (d.cold ? 2 : 1) : 0, alpha, phase);
   }
 
   flush() {

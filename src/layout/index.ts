@@ -1,5 +1,5 @@
 import type { ProviderId, Unit } from "../types";
-import type { CityLayout, Lot, Safehouse, StreetGraph, StreetNode, Turf, TurfId, UnitSlot, Vec2 } from "./types";
+import type { CityLayout, Harbor, Lot, Safehouse, StreetGraph, StreetNode, Turf, TurfId, UnitSlot, Vec2 } from "./types";
 export * from "./types";
 
 export const LOT = 16;
@@ -16,12 +16,25 @@ export const MAX_FREELANCERS = 96;
 
 /** Which turf lives in each grid cell (row-major, 5 x 3). Neighbours are chosen so similar brand colours rarely touch. */
 export const CELL_MAP: TurfId[][] = [
-  ["briq", "agents37", "plaza", "luxor", "instabox"],
-  ["boat", "celesto", "free", "runcloud", "munito"],
+  ["briq", "boat", "plaza", "luxor", "instabox"],
+  ["agents37", "celesto", "free", "runcloud", "munito"],
   ["lizard", "styne", "depot", "orble", "superserve"],
 ];
 
-const HOUSE_LOT_ORDER = [0, 1, 2, 3, 5, 6, 7, 8];
+/** Turf size tiers 0..4 by number of machines. Tier 0 is a small empty storefront (the HQ lot only). */
+export const TIER_MIN_UNITS = [0, 1, 3, 8, 16];
+/** Safehouse lots a tier owns (the HQ is extra). 0, 2, 4, 6 or 8. */
+export const TIER_HOUSES = [0, 2, 4, 6, 8];
+/** Lots (0..8, row-major in the 3x3 cell) in the order a turf claims them: a cross that grows to the full block. */
+const LAND_ORDER = [7, 1, 3, 5, 6, 8, 0, 2];
+/** Boat's harbour turf claims the waterfront row first and grows inland. Its HQ is the top-centre lot. */
+const BOAT_ORDER = [0, 2, 4, 3, 5, 7, 6, 8];
+const HQ_SLOT = 4, BOAT_HQ_SLOT = 1;
+/** Boat berths: 5 per row, rows going north into the water. */
+export const BERTH_COLS = 5;
+export const BERTH_ROWS = 8;
+export const MAX_BOATS = BERTH_COLS * BERTH_ROWS;
+const BERTH_PITCH_X = 11, BERTH_PITCH_Z = 14, BERTH_FIRST_Z = 12;
 const UNASSIGNED = "Unassigned";
 
 const x0 = -(LOT_COLS * PITCH) / 2;
@@ -84,13 +97,34 @@ function buildStreets(): StreetGraph {
 const STREETS = buildStreets();
 
 export interface PlannerMemory {
-  /** `${turf}:${project}` -> index in HOUSE_LOT_ORDER */
+  /** `${turf}:${project}` -> index in the turf's claim order */
   houseLot: Map<string, number>;
   /** house id -> (unit id -> slot index) */
   unitSlot: Map<string, Map<string, number>>;
+  /** turf -> current size tier (grows at once, shrinks with hysteresis so the city does not flap) */
+  tier: Map<TurfId, number>;
+  /** Boat unit id -> berth index */
+  berth: Map<string, number>;
 }
 
-export const newPlannerMemory = (): PlannerMemory => ({ houseLot: new Map(), unitSlot: new Map() });
+export const newPlannerMemory = (): PlannerMemory => ({ houseLot: new Map(), unitSlot: new Map(), tier: new Map(), berth: new Map() });
+
+/** The size tier a turf wants for a number of machines and projects. */
+export function targetTier(units: number, projects: number): number {
+  let t = 0;
+  for (let i = 0; i < TIER_MIN_UNITS.length; i++) if (units >= TIER_MIN_UNITS[i]) t = i;
+  while (t < TIER_HOUSES.length - 1 && TIER_HOUSES[t] < projects) t++;
+  return t;
+}
+
+/** Grow immediately; shrink only when machines fall well below the current tier's threshold (or reach 0). */
+export function settleTier(current: number | undefined, units: number, projects: number): number {
+  const target = targetTier(units, projects);
+  if (current === undefined || target > current) return target;
+  if (target === current) return current;
+  const need = Math.max(target, targetTier(0, projects));
+  return units === 0 || units < Math.floor(TIER_MIN_UNITS[current] * 0.7) ? need : current;
+}
 
 /** Slot position inside a house: cars park side-on, 3 per row, rows moving south from the building front (z + 1.6) onto the street. */
 export function apronSlot(lot: Lot, index: number): { x: number; z: number; heading: number } {
@@ -104,6 +138,13 @@ function yardSlot(center: Vec2, index: number): { x: number; z: number; heading:
   const hash = Math.sin(index * 12.9898) * 43758.5453;
   const frac = hash - Math.floor(hash);
   return { x: center.x + (col - (cols - 1) / 2) * 4.7 + (frac - .5) * 1.2, z: center.z - 19 + row * 5.4, heading: (frac - .5) * 2.4 };
+}
+
+/** World position and heading of harbour berth `i`: 5 per row, rows going north from the shore; bow to the sea with a little deterministic yaw. */
+export function berthPoint(centerX: number, i: number): { x: number; z: number; heading: number } {
+  const col = i % BERTH_COLS, row = Math.floor(i / BERTH_COLS);
+  const frac = (Math.sin(i * 78.233) * 43758.5453) % 1;
+  return { x: centerX + (col - (BERTH_COLS - 1) / 2) * BERTH_PITCH_X, z: z0 - BERTH_FIRST_Z - row * BERTH_PITCH_Z, heading: Math.PI + (frac - 0.5) * 0.18 };
 }
 
 /**
@@ -124,18 +165,23 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
     const t: TurfId = u.project?.trim() ? u.provider : "free";
     (byTurf.get(t) ?? byTurf.set(t, []).get(t)!).push(u);
   }
+  const boatBerths: Array<{ unit: Unit; house: Safehouse }> = [];
+  let boatTurf: Turf | undefined;
 
   for (let cy = 0; cy < CELL_ROWS; cy++) for (let cx = 0; cx < CELL_COLS; cx++) {
     const id = CELL_MAP[cy][cx];
+    const isBoat = id === "boat";
+    const hqSlot = isBoat ? BOAT_HQ_SLOT : HQ_SLOT;
     const turfLots: Lot[] = [];
     for (let k = 0; k < 9; k++) {
       const col = cx * 3 + (k % 3), row = cy * 3 + Math.floor(k / 3);
-      turfLots.push({ id: `lot-${col}-${row}`, col, row, x: lotCenterX(col), z: lotCenterZ(row), w: LOT, d: LOT, turf: id, slot: k, kind: id === "plaza" ? "plaza" : id === "free" ? "yard" : k === 4 ? "hq" : "filler" });
+      const owned = id === "plaza" || id === "free" || k === hqSlot;
+      turfLots.push({ id: `lot-${col}-${row}`, col, row, x: lotCenterX(col), z: lotCenterZ(row), w: LOT, d: LOT, turf: id, slot: k, owned, kind: id === "plaza" ? "plaza" : id === "free" ? "yard" : k === hqSlot ? "hq" : "filler" });
     }
     lots.push(...turfLots);
     const rect = { x0: nodeX(cx * 3), z0: nodeZ(cy * 3), x1: nodeX(cx * 3 + 3), z1: nodeZ(cy * 3 + 3) };
     const center = { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 };
-    const turf: Turf = { id, cell: { cx, cy }, rect, center, lots: turfLots, houses: [], unitCount: 0 };
+    const turf: Turf = { id, cell: { cx, cy }, rect, center, lots: turfLots, houses: [], unitCount: 0, tier: 0, hq: turfLots[hqSlot] };
     turfs.push(turf);
 
     const own = byTurf.get(id) ?? [];
@@ -144,9 +190,12 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
 
     if (id === "free") {
       const lot = turfLots[4];
-      const house: Safehouse = { id: "house:free", gang: "free", project: UNASSIGNED, label: "No-man's-land", lot, door: { x: lot.x, z: lot.z }, apron: { x: center.x, z: center.z }, accessNode: STREETS.nodeAt(7, 4).id, unitIds: [], overflow: 0 };
+      const house: Safehouse = { id: "house:free", gang: "free", project: UNASSIGNED, label: "No-man's-land", lot, facing: "south", door: { x: lot.x, z: lot.z }, apron: { x: center.x, z: center.z }, accessNode: STREETS.nodeAt(7, 4).id, unitIds: [], overflow: 0 };
       const mem = memory.unitSlot.get(house.id) ?? memory.unitSlot.set(house.id, new Map()).get(house.id)!;
-      assignSlots(own, house, mem, MAX_FREELANCERS, (i) => yardSlot(center, i));
+      const boats = own.filter((u) => u.provider === "boat");
+      const landers = own.filter((u) => u.provider !== "boat");
+      assignSlots(landers, house, mem, MAX_FREELANCERS, (i) => yardSlot(center, i));
+      for (const u of boats) { house.unitIds.push(u.id); houseOfUnit.set(u.id, house); boatBerths.push({ unit: u, house }); }
       turf.houses.push(house); houses.push(house);
       lot.houseId = house.id;
       continue;
@@ -155,37 +204,71 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
     const projects = new Map<string, Unit[]>();
     for (const u of own) { const p = u.project!.trim(); (projects.get(p) ?? projects.set(p, []).get(p)!).push(u); }
     const names = [...projects.keys()].sort((a, b) => projects.get(b)!.length - projects.get(a)!.length || a.localeCompare(b));
+    const tier = settleTier(memory.tier.get(id), own.length, names.length);
+    memory.tier.set(id, tier);
+    turf.tier = tier;
+    const order = isBoat ? BOAT_ORDER : LAND_ORDER;
+    const capacity = TIER_HOUSES[tier];
+    for (let c = 0; c < capacity; c++) { const l = turfLots[order[c]]; l.owned = true; l.kind = "claimed"; }
+
     const used = new Set<number>();
-    for (const n of names) { const k = memory.houseLot.get(`${id}:${n}`); if (k !== undefined) used.add(k); }
+    for (const n of names) { const k = memory.houseLot.get(`${id}:${n}`); if (k !== undefined && k < capacity) used.add(k); }
     const placedProjects: Array<{ project: string; k: number }> = [];
     const overflowProjects: string[] = [];
     for (const n of names) {
       const key = `${id}:${n}`;
       let k = memory.houseLot.get(key);
-      if (k === undefined || [...placedProjects].some((p) => p.k === k)) {
+      if (k === undefined || k >= capacity || placedProjects.some((p) => p.k === k)) {
         k = undefined;
-        for (let c = 0; c < HOUSE_LOT_ORDER.length; c++) if (!used.has(c) && !placedProjects.some((p) => p.k === c)) { k = c; break; }
+        for (let c = 0; c < capacity; c++) if (!used.has(c) && !placedProjects.some((p) => p.k === c)) { k = c; break; }
         if (k !== undefined) { memory.houseLot.set(key, k); used.add(k); }
       }
       if (k === undefined) overflowProjects.push(n); else placedProjects.push({ project: n, k });
     }
     if (overflowProjects.length) {
-      const lastFree = HOUSE_LOT_ORDER.length - 1;
+      const lastFree = capacity - 1;
       const idx = placedProjects.findIndex((p) => p.k === lastFree);
       if (idx >= 0) overflowProjects.unshift(placedProjects.splice(idx, 1)[0].project);
       placedProjects.push({ project: `+${overflowProjects.length} hideouts`, k: lastFree });
     }
     for (const { project, k } of placedProjects) {
-      const lot = turfLots[HOUSE_LOT_ORDER[k]];
+      const lot = turfLots[order[k]];
       const merged = project.startsWith("+") && overflowProjects.length ? overflowProjects : undefined;
       const unitsHere = merged ? merged.flatMap((n) => projects.get(n) ?? []) : projects.get(project) ?? [];
-      const door = { x: lot.x, z: lot.z + 1.6 };
-      const node = STREETS.nodeAt(Math.round((lot.x - x0 - PITCH / 2) / PITCH), Math.round((lot.z - z0 + PITCH / 2) / PITCH));
-      const house: Safehouse = { id: `house:${id}:${project}`, gang: id as ProviderId, project, label: project, lot, door, apron: { x: lot.x, z: lot.z + 6 }, accessNode: node.id, unitIds: [], overflow: 0, mergedProjects: merged };
-      const mem = memory.unitSlot.get(house.id) ?? memory.unitSlot.set(house.id, new Map()).get(house.id)!;
-      assignSlots(unitsHere, house, mem, MAX_PER_HOUSE, (i) => apronSlot(lot, i));
+      const north = isBoat;
+      const door = { x: lot.x, z: north ? lot.z - 1.6 : lot.z + 1.6 };
+      const node = STREETS.nodeAt(Math.round((lot.x - x0 - PITCH / 2) / PITCH), Math.round((lot.z - z0 + (north ? -PITCH / 2 : PITCH / 2)) / PITCH));
+      const house: Safehouse = { id: `house:${id}:${project}`, gang: id as ProviderId, project, label: project, lot, facing: north ? "north" : "south", door, apron: { x: lot.x, z: lot.z + (north ? -6 : 6) }, accessNode: node.id, unitIds: [], overflow: 0, mergedProjects: merged };
+      if (isBoat) {
+        for (const u of [...unitsHere].sort((a, b) => a.id.localeCompare(b.id))) { house.unitIds.push(u.id); houseOfUnit.set(u.id, house); boatBerths.push({ unit: u, house }); }
+      } else {
+        const mem = memory.unitSlot.get(house.id) ?? memory.unitSlot.set(house.id, new Map()).get(house.id)!;
+        assignSlots(unitsHere, house, mem, MAX_PER_HOUSE, (i) => apronSlot(lot, i));
+      }
       lot.kind = "safehouse"; lot.houseId = house.id;
       turf.houses.push(house); houses.push(house);
+    }
+    if (isBoat) boatTurf = turf;
+  }
+
+  const bTurf = boatTurf ?? turfs.find((t) => t.id === "boat")!;
+  const harbor: Harbor = {
+    turf: "boat", cols: BERTH_COLS, rows: BERTH_ROWS,
+    shoreZ: z0,
+    rect: { x0: bTurf.rect.x0 - 24, x1: bTurf.rect.x1 + 24, z0: z0 - BERTH_FIRST_Z - BERTH_PITCH_Z * BERTH_ROWS - 24, z1: z0 },
+    berth: (i) => berthPoint(bTurf.center.x, i),
+  };
+  {
+    const live = new Set(boatBerths.map((b) => b.unit.id));
+    for (const k of [...memory.berth.keys()]) if (!live.has(k)) memory.berth.delete(k);
+    const taken = new Set(memory.berth.values());
+    for (const { unit, house } of [...boatBerths].sort((a, b) => a.unit.id.localeCompare(b.unit.id))) {
+      let idx = memory.berth.get(unit.id);
+      if (idx === undefined) { idx = 0; while (taken.has(idx)) idx++; memory.berth.set(unit.id, idx); taken.add(idx); }
+      if (idx >= MAX_BOATS) { house.overflow++; overflow++; continue; }
+      const p = harbor.berth(idx);
+      slots.set(unit.id, { unitId: unit.id, houseId: house.id, x: p.x, z: p.z, heading: p.heading, index: idx, berth: true });
+      placed++;
     }
   }
 
@@ -200,7 +283,7 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
       house.unitIds.push(u.id);
       if (idx >= max) { house.overflow++; overflow++; continue; }
       const p = at(idx);
-      slots.set(u.id, { unitId: u.id, houseId: house.id, x: p.x, z: p.z, heading: p.heading, index: idx });
+      slots.set(u.id, { unitId: u.id, houseId: house.id, x: p.x, z: p.z, heading: p.heading, index: idx, berth: false });
       placed++;
     }
     for (const u of list) houseOfUnit.set(u.id, house);
@@ -214,7 +297,7 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
     cols: LOT_COLS, rows: LOT_ROWS,
     turfs, turfOf: (id) => turfById.get(id)!, lots, houses,
     houseById: (id) => houseById.get(id),
-    streets: STREETS,
+    streets: STREETS, harbor,
     slotOf: (id) => slots.get(id),
     houseOf: (id) => houseOfUnit.get(id),
     placed, overflow,

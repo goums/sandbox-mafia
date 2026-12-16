@@ -3,9 +3,10 @@ import { test } from "node:test";
 import { computeCityLayout, type CityLayout } from "../src/layout";
 import { GANG_IDS, type Unit, type UnitState } from "../src/types";
 import { arrangeYard, Driver } from "../src/units/motion";
+import { isShutdown, Shutdowns } from "../src/units/shutdown";
 
 const unit = (id: string, state: UnitState, project: string | undefined = "project"): Unit => ({
-  id, state, project, provider: "boat", providerId: id, name: id, vcpu: 4, memGb: 8,
+  id, state, project, provider: "agents37", providerId: id, name: id, vcpu: 4, memGb: 8,
 });
 
 function spawn(u: Unit, layout: CityLayout, fresh = false, showcase = false) {
@@ -22,7 +23,7 @@ function atSlot(d: Driver) {
 }
 
 test("patrol loops stay in their own turf's street lanes, including corner lots", () => {
-  const fleet = GANG_IDS.flatMap(provider => Array.from({ length: 8 }, (_, n) => ({
+  const fleet = GANG_IDS.filter(id => id !== "boat").flatMap(provider => Array.from({ length: 8 }, (_, n) => ({
     ...unit(`${provider}:${n}`, "running", `project-${n}`), provider,
   })));
   const layout = computeCityLayout(fleet);
@@ -33,6 +34,7 @@ test("patrol loops stay in their own turf's street lanes, including corner lots"
     let turns = 0;
     for (let i = 0; i < 1200; i++) {
       const { x, z } = d.position;
+      assert.ok(z > layout.harbor.shoreZ, `${u.id} drove off the quay`);
       const dx = delta(x - rect.x0), dz = delta(z - rect.z0);
       assert.ok(Math.min(Math.abs(dx), Math.abs(dz)) <= streetWidth / 2, `${u.id} left the street`);
       if (Math.abs(dx) > 5) assert.ok(dz * Math.sin(d.heading) > 0, `${u.id} in wrong east/west lane`);
@@ -143,4 +145,103 @@ test("a busy open yard staggers both circuits, including after a repeated poll",
       assert.ok(drivers[i].position.distanceToSquared(drivers[j].position) > 4.9 ** 2);
     }
   }
+});
+
+const boat = (id: string, state: UnitState): Unit => ({ ...unit(id, state), provider: "boat" });
+
+test("assigned and freelance boats sail in the bay, not in car traffic or other slips", () => {
+  const fleet = Array.from({ length: 40 }, (_, i) => ({ ...boat(`ship-${i}`, "running"), project: i % 2 ? "dock" : undefined }));
+  const layout = computeCityLayout(fleet), { rect, berth } = layout.harbor;
+  const drivers = fleet.map(u => spawn(u, layout));
+  arrangeYard(drivers, 0);
+  for (const d of drivers) {
+    assert.ok(d.boat && !d.onRoad);
+    let cameHome = false, wentOut = false;
+    for (let k = 0; k < 3700; k++) {
+      const { x, z } = d.position;
+      assert.ok(x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1);
+      if (d.mode === "cruise") assert.ok(x < berth(0).x - 5 || x > berth(4).x + 5);
+      if (d.parked) { cameHome = true; atSlot(d); }
+      if (cameHome && d.mode === "cruise") wentOut = true;
+      d.advance(.1);
+    }
+    assert.ok(wentOut, d.unit.id);
+  }
+});
+
+test("ships arrive from the north edge, moor, then head back to open sea", () => {
+  const u = boat("arriving", "deploying"), layout = computeCityLayout([u]), d = spawn(u, layout, true);
+  const { rect } = layout.harbor;
+  assert.ok(d.position.z <= rect.z0 + 2);
+  assert.equal(d.mode, "arrival");
+  advance(d, 35);
+  atSlot(d);
+  assert.equal(d.heading, d.slot.heading);
+  d.depart(layout);
+  advance(d, 35);
+  assert.equal(d.fade, 0);
+  assert.ok(d.position.z <= rect.z0 + 2);
+});
+
+test("a parked stop fades over the last minute; retired and unknown-age stops are ghosts", () => {
+  const now = Date.UTC(2026, 10, 4, 13, 0);
+  const u = { ...unit("nap", "stopped"), stoppedAt: new Date(now).toISOString() };
+  const layout = computeCityLayout([u]), d = spawn(u, layout);
+  d.classify(30, now + 29 * 60_000);
+  assert.equal(d.cold, true);
+  assert.equal(d.fade, 1);
+  d.age(now + 29.5 * 60_000);
+  assert.equal(d.fade, .5);
+  d.age(now + 30 * 60_000);
+  assert.equal(d.fade, 0);
+  d.classify(30, now + 30 * 60_000);
+  assert.equal(d.cold, false);
+  assert.equal(d.fade, 1);
+  d.unit = { ...u, stoppedAt: undefined };
+  d.classify(30, now);
+  assert.equal(d.cold, false);
+});
+
+test("shutdown only runs once per edge and requires an available nearby car", () => {
+  for (const state of ["running","sleeping","deploying","error"] as const) {
+    assert.ok(isShutdown(state, "stopped"));
+    assert.ok(isShutdown(state, "stopping"));
+  }
+  assert.ok(!isShutdown("stopping", "stopped"));
+  assert.ok(!isShutdown("stopped", "stopped"));
+  assert.ok(!isShutdown("sleeping", "running"));
+  const fleet = [unit("victim", "running"), unit("friend", "running"), { ...unit("rival", "running"), provider: "briq" as const }];
+  const layout = computeCityLayout(fleet);
+  const [d, friendly, rival] = fleet.map(u => spawn(u, layout));
+  const events = new Shutdowns();
+  rival.position.set(100, .8, 0);
+  assert.ok(!events.start(d, [d, rival], layout));
+  friendly.position.copy(d.position).addScalar(1);
+  rival.position.copy(d.position); rival.position.x += 36;
+  const saved = rival.position.clone();
+  assert.ok(events.start(d, [d, friendly, rival], layout, true));
+  assert.equal(events.scenes[0].rival, rival);
+  assert.ok(!events.start(d, [d, friendly, rival], layout));
+  const sounds: string[] = [];
+  for (let i = 0; i < 180; i++) events.advance(.05, name => sounds.push(name));
+  assert.equal(events.scenes.length, 0);
+  assert.ok(rival.position.equals(saved));
+  assert.equal(rival.action, null);
+  atSlot(d);
+  assert.deepEqual(sounds, ["screech", "shot", "shot", "shot", "shot", "shot", "bang", "crash", "siren"]);
+  assert.ok(!events.start(d, [d, friendly], layout));
+});
+
+test("shutdown concurrency is bounded; boats have a separate splash without a rival", () => {
+  const fleet = [boat("a", "running"), boat("b", "error"), boat("c", "sleeping")];
+  const layout = computeCityLayout(fleet);
+  const drivers = fleet.map(u => spawn(u, layout)), events = new Shutdowns();
+  assert.ok(events.start(drivers[0], drivers, layout));
+  assert.ok(events.start(drivers[1], drivers, layout));
+  assert.ok(!events.start(drivers[2], drivers, layout));
+  const sounds: string[] = [];
+  for (let i = 0; i < 80; i++) events.advance(.05, name => sounds.push(name));
+  assert.deepEqual(sounds, ["blip", "blip", "splash", "splash"]);
+  assert.equal(events.scenes.length, 0);
+  for (const d of drivers) atSlot(d);
 });

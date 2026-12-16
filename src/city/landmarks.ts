@@ -6,7 +6,8 @@ import { random } from "./textures";
 const bronze = "#957060", iron = "#4c5669", black = "#171c2a", amber = "#ffa53c";
 const magenta = "#ff389d", ice = "#57f8ff", cream = "#ffdf91";
 
-function container(b: Batch, x: number, y: number, z: number, color: string, yaw = 0) {
+/** Corrugated shipping container, also used on the quayside. */
+export function container(b: Batch, x: number, y: number, z: number, color: string, yaw = 0) {
   b.box(x, y + 1.35, z, 6.68, 2.7, 2.45, color, 0, yaw);
   for (let i = -7; i <= 7; i++) {
     const cx = x + Math.cos(yaw) * i * .43, cz = z - Math.sin(yaw) * i * .43;

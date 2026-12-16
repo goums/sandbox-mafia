@@ -34,6 +34,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, onClick: (ray: Raycas
   let isOverview = true;
   let width = 1, height = 1, minDist = 22, maxDist = 520;
   let bounds = { x0: -200, z0: -120, x1: 200, z1: 120 };
+  let panBounds = bounds;
   const keys = new Set<string>();
   const pointers = new Map<number, { x: number; y: number }>();
   let dragging = false, downAt = { x: 0, y: 0 }, pinch = 0;
@@ -75,7 +76,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, onClick: (ray: Raycas
       }
       if (keys.has("q")) tyaw -= dt * 1.4;
       if (keys.has("e")) tyaw += dt * 1.4;
-      tx = clamp(tx, bounds.x0, bounds.x1); tz = clamp(tz, bounds.z0, bounds.z1);
+      tx = clamp(tx, panBounds.x0, panBounds.x1); tz = clamp(tz, panBounds.z0, panBounds.z1);
       const k = 1 - Math.exp(-dt * 7);
       x += (tx - x) * k; z += (tz - z) * k; dist += (td - dist) * k; yaw += (tyaw - yaw) * k;
       pose();
@@ -87,7 +88,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, onClick: (ray: Raycas
       if (snap) { x = 0; z = 0; yaw = 0; dist = td; pose(); }
     },
     flyTo(px, pz, d = 60, snap = false) { isOverview = false; tx = px; tz = pz; td = clamp(d, minDist, maxDist); if (snap) { x = tx; z = tz; dist = td; pose(); } },
-    setBounds(layout) { bounds = layout.bounds; maxDist = Math.max(520, fitDistance() * 1.15); if (isOverview) td = fitDistance(); },
+    setBounds(layout) { bounds = layout.bounds; panBounds = { ...layout.bounds, z0: Math.min(layout.bounds.z0, layout.harbor.rect.z0 + 20) }; maxDist = Math.max(520, fitDistance() * 1.15); if (isOverview) td = fitDistance(); },
     rayAt,
     project(px, py, pz) {
       tmp.set(px, py, pz).project(camera);

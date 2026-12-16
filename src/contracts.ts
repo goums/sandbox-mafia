@@ -42,6 +42,8 @@ export interface UnitLayer {
    * Slots may then be anywhere (the lineup uses a synthetic layout), so do not assume a slot is inside its safehouse's lot.
    */
   setShowcase?(on: boolean): void;
+  /** Update options (parked window, shootouts on/off). */
+  setOptions?(o: UnitOptions): void;
   /** Optional lights pools etc. need the camera; set once. */
   setCamera?(camera: Camera): void;
   stats(): UnitLayerStats;
@@ -59,7 +61,16 @@ export interface FxPipeline {
 
 export interface RendererFactoryArgs { renderer: WebGLRenderer; scene: Scene; camera: Camera }
 export interface CityFactoryArgs { scene: Scene; renderer: WebGLRenderer }
-export interface UnitFactoryArgs { scene: Scene; renderer: WebGLRenderer }
+/** Sound effects the unit layer asks for (the core synthesises them with WebAudio and applies the mute/sound toggles). `at` lets the core pan/attenuate by distance. */
+export type SfxName = "shot" | "bang" | "crash" | "screech" | "siren" | "blip" | "splash";
+export interface UnitFactoryArgs { scene: Scene; renderer: WebGLRenderer; sfx?: (name: SfxName, at?: Vector3) => void }
+
+export interface UnitOptions {
+  /** Minutes a stopped unit stays visible as "parked" (default 30) before it fades out; see src/parked.ts */
+  parkedMinutes: number;
+  /** Play the shutdown shootout when a unit stops (default true) */
+  shootouts: boolean;
+}
 
 /** The three factories each work area must export (see src/city/index.ts, src/units/index.ts, src/fx/index.ts). */
 export type CityFactory = (args: CityFactoryArgs) => CityRenderer;

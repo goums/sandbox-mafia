@@ -14,6 +14,7 @@ Options
   --env <file>   .env file with the provider keys (default: ./.env)
   --port <n>     port to listen on (default 1931; the next free one if busy)
   --no-open      do not open the browser
+  --parked <n>   minutes a stopped sandbox stays visible as parked (default 30, or SANDBOXMAFIA_PARKED_MINUTES)
   -h, --help     this help
 
 Keys are read from the .env file and the environment (BOAT_API_KEY, MUNITO_API_KEY, ... see .env.example).
@@ -33,7 +34,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const staticDir = join(here, "..", "dist");
 if (!existsSync(join(staticDir, "index.html"))) { console.error("The frontend is not built yet. Run: npm run build"); process.exit(1); }
 
-const app = createApp({ env, staticDir, pollSeconds: Number(env.SANDBOXMAFIA_POLL_SECONDS) || 15, fullPollSeconds: Number(env.SANDBOXMAFIA_FULL_POLL_SECONDS) || 300, version: "sandboxmafia" });
+const app = createApp({ env, staticDir, pollSeconds: Number(env.SANDBOXMAFIA_POLL_SECONDS) || 15, fullPollSeconds: Number(env.SANDBOXMAFIA_FULL_POLL_SECONDS) || 300, version: "sandboxmafia", parkedMinutes: Number(value("--parked") ?? env.SANDBOXMAFIA_PARKED_MINUTES) || 30 });
 const wanted = Number(value("--port") ?? env.SANDBOXMAFIA_PORT) || 1931;
 let port = 0;
 for (let p = wanted; p < wanted + 20 && !port; p++) {

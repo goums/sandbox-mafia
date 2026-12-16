@@ -1,9 +1,10 @@
 import type { FleetSnapshot } from "../types";
 
 /** The local server (npx github:goums/sandbox-mafia) serves /api/fleet next to the page; on GitHub Pages there is none. */
-export async function fetchLocal(stopped: boolean, signal?: AbortSignal): Promise<FleetSnapshot | null> {
+export async function fetchLocal(stopped: boolean, recentMinutes?: number, signal?: AbortSignal): Promise<FleetSnapshot | null> {
   try {
-    const res = await fetch(`./api/fleet${stopped ? "?stopped=1" : ""}`, { cache: "no-store", signal });
+    const q = new URLSearchParams(); if (stopped) q.set("stopped", "1"); if (recentMinutes) q.set("recent", String(recentMinutes));
+    const res = await fetch(`./api/fleet${q.size ? `?${q}` : ""}`, { cache: "no-store", signal });
     if (!res.ok) return null;
     const type = res.headers.get("content-type") ?? "";
     if (!type.includes("json")) return null;
@@ -12,9 +13,10 @@ export async function fetchLocal(stopped: boolean, signal?: AbortSignal): Promis
   } catch { return null; }
 }
 
-export async function refreshLocal(stopped: boolean): Promise<FleetSnapshot | null> {
+export async function refreshLocal(stopped: boolean, recentMinutes?: number): Promise<FleetSnapshot | null> {
   try {
-    const res = await fetch(`./api/refresh${stopped ? "?stopped=1" : ""}`, { method: "POST", cache: "no-store" });
+    const q = new URLSearchParams(); if (stopped) q.set("stopped", "1"); if (recentMinutes) q.set("recent", String(recentMinutes));
+    const res = await fetch(`./api/refresh${q.size ? `?${q}` : ""}`, { method: "POST", cache: "no-store" });
     return res.ok ? ((await res.json()) as FleetSnapshot) : null;
   } catch { return null; }
 }

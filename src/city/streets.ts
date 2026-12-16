@@ -2,6 +2,7 @@ import { Color, Mesh, MeshStandardMaterial, PlaneGeometry } from "three";
 import { GANG_BASE } from "../gangs/defs";
 import type { CityLayout, Lot, Turf } from "../layout";
 import { Batch, district, Effect } from "./batch";
+import { Layer } from "./growth";
 import { asphalt, random } from "./textures";
 
 const iron = "#354055", curb = "#586077";
@@ -14,7 +15,7 @@ export function roadway(layout: CityLayout) {
   map.repeat.set(w / 16, d / 16);
   const m = new MeshStandardMaterial({ map, roughness: .29, metalness: .19, bumpMap: map, bumpScale: .09, envMapIntensity: .47 });
   const mesh = new Mesh(new PlaneGeometry(w, d), m);
-  mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, -.012, d / 2 - z1 - 10);
+  mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, -.012, d / 2 + layout.harbor.shoreZ);
   return { mesh, dispose() { map.dispose(); mesh.geometry.dispose(); m.dispose(); } };
 }
 
@@ -133,20 +134,47 @@ function border(b: Batch, turf: Turf, tint: string) {
       b.pool(cx, .17, cz, axis ? 76 : 7, axis ? 7 : 76, tint, .17);
     }
   }
+}
+
+function territory(b: Batch, turf: Turf, tint: string) {
   if (turf.id === "free" || turf.id === "plaza") return;
-  const sign = b.art.shops.sign(GANG_BASE[turf.id].tag, tint, "club");
+  const family = GANG_BASE[turf.id];
+  const sign = b.art.shops.marquee(family.provider, family.name, tint);
+  b.area = district(turf.id);
+  for (const lot of turf.lots) {
+    const { x, z, slot } = lot;
+    b.layer(lot, Layer.Kerb);
+    for (const s of [-1, 1]) {
+      b.pad(x + s * 7.91, .156, z, .23, 14.6, tint, .53);
+      b.pad(x, .121, z + s * 7.86, 14.6, .23, tint, .44);
+      b.pool(x + s * 8.48, .169, z, 5.7, 22, tint, .162);
+    }
+    for (const side of [-1, 1]) for (const horizontal of [false, true]) {
+      const canConnect = horizontal ? Math.floor(slot / 3) + side : slot % 3 + side;
+      const next = canConnect >= 0 && canConnect < 3 ? turf.lots[slot + side * (horizontal ? 3 : 1)] : undefined;
+      b.layer(lot, Layer.Boundary, next);
+      const h = horizontal ? 1 : 0;
+      const cx = x + (1 - h) * side * 10.51, cz = z + h * side * 10.51;
+      b.pad(cx, .11, cz, horizontal ? 22 : .21, horizontal ? .21 : 22, tint, 1.14, 0, Effect.Edge);
+      b.pad(cx, .116, cz, horizontal ? 22 : .51, horizontal ? .51 : 22, tint, 2.9, 0, Effect.Highlight);
+      b.pool(cx, .105, cz, horizontal ? 38 : 4.67, horizontal ? 4.67 : 38, tint, .21);
+    }
+  }
   for (const s of [-1, 1]) {
-    const gx = x + 11 * s, gz = z + s * 29.5;
+    const lot = turf.lots[s === 1 ? 7 : 1];
+    b.layer(lot, Layer.Gateway, turf.lots[lot.slot + s]);
+    const gx = lot.x + 11 * s, gz = lot.z + s * 7.5;
     for (const side of [-1, 1]) {
       b.box(gx + side * 3.36, 2.33, gz, .38, 4.67, .58, iron);
       b.box(gx + side * 3.36, 2.61, gz + .31, .125, 3.83, .1, tint, 1.55);
     }
     b.box(gx, 4.42, gz, 7.34, .53, .56, "#162333");
     b.box(gx, 4.76, gz, 7.42, .12, .65, tint, 1.4);
-    b.face(gx, 4.66, gz + .4, 3.7, 1.2, sign, 1.3, -.46);
+    b.face(gx, 4.66, gz + .4, 5.13, 1.72, sign, 1.3, -.71);
     b.face(gx, 2.11, gz + .12, 6.46, .75, b.art.shops.hazard(), 1, -.39, 0, Effect.Caution);
     b.pool(gx, .04, gz + 1.7, 7, 8, tint, .5, "wet");
   }
+  b.layer(); b.area = 0;
 }
 
 /** Lattice, carriageways, pavement, signals and the gang boundaries. */
@@ -154,7 +182,8 @@ export function streets(b: Batch, layout: CityLayout) {
   const r = random(1201);
   for (const n of layout.streets.nodes) {
     const { x, z, i, j } = n;
-    if (i < layout.cols && !(i >= 6 && i <= 8 && (j === 4 || j === 5))) {
+    const quay = j === 0 && x + layout.pitch / 2 > layout.harbor.rect.x0 && x + layout.pitch / 2 < layout.harbor.rect.x1;
+    if (i < layout.cols && !quay && !(i >= 6 && i <= 8 && (j === 4 || j === 5))) {
       lane(b, x + 11, z, true, j % 3 === 0, (i + j) % 2 === 0);
     }
     if (j < layout.rows && !((i === 7 || i === 8) && j >= 3 && j <= 5)) {
@@ -163,9 +192,12 @@ export function streets(b: Batch, layout: CityLayout) {
     if (r() < .56) b.pool(x + r(), .024, z, 4, 8, "#6b9cd4", .13, "wet");
   }
   for (const turf of layout.turfs) {
-    b.area = district(turf.id);
-    const tint = turf.id === "plaza" ? "#ff54a7" : turf.id === "free" ? "#ff932c" : GANG_BASE[turf.id].palette.neon;
-    border(b, turf, tint);
+    const tint = turf.id === "plaza" ? "#ff54a7" : turf.id === "free" ? "#ff932c" : "#66778a";
+    if (turf.id === "free" || turf.id === "plaza") {
+      b.area = district(turf.id);
+      border(b, turf, tint);
+      b.area = 0;
+    } else territory(b, turf, GANG_BASE[turf.id].palette.neon);
     if (turf.id === "free") continue;
     for (const lot of turf.lots) {
       sidewalk(b, lot, tint);

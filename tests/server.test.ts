@@ -29,7 +29,13 @@ before(async () => {
     if (url.startsWith("http://127.0.0.1")) return realFetch(input, init);
     throw new Error(`provider unreachable, key was ${SECRET}`);
   }) as typeof fetch;
-  app = createApp({ env: { BOAT_API_KEY: SECRET, PATH: "/usr/bin", HOME: "/root", SOMETHING_ELSE: "x" }, staticDir: dir, pollSeconds: 5 });
+  const logoFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.startsWith("https://boat.dev/")) return new Response("<svg xmlns='http://www.w3.org/2000/svg'/>", { headers: { "content-type": "image/svg+xml" } });
+    if (url.includes("lizard.build")) return new Response("<html>nope</html>", { headers: { "content-type": "text/html" } });
+    return new Response("missing", { status: 404 });
+  }) as typeof fetch;
+  app = createApp({ env: { BOAT_API_KEY: SECRET, PATH: "/usr/bin", HOME: "/root", SOMETHING_ELSE: "x" }, staticDir: dir, pollSeconds: 5, parkedMinutes: 45, fetcher: logoFetch });
   port = await app.listen(0);
   quiet = createApp({ env: {}, staticDir: dir });
   quietPort = await quiet.listen(0);
@@ -97,4 +103,27 @@ test("with no keys every family is 'not configured' and the unit list is empty",
 
 test(".env parser handles quotes, comments, export and blanks", () => {
   assert.deepEqual(parseEnv(`# c\nBOAT_API_KEY="abc def"\nexport BRIQ_API_KEY=xyz # trailing\n\nMUNITO_API_KEY='q'\nBAD LINE\nEMPTY=`), { BOAT_API_KEY: "abc def", BRIQ_API_KEY: "xyz", MUNITO_API_KEY: "q", EMPTY: "" });
+});
+
+test("the snapshot carries the parked window and honours ?recent=", async () => {
+  const a = await (await get("/api/fleet")).json() as { parkedMinutes: number };
+  assert.equal(a.parkedMinutes, 45);
+  const b = await (await get("/api/fleet?recent=10")).json() as { parkedMinutes: number };
+  assert.equal(b.parkedMinutes, 10);
+  const c = await (await get("/api/fleet?recent=99999")).json() as { parkedMinutes: number };
+  assert.equal(c.parkedMinutes, 45);
+  const q = await (await realFetch(`http://127.0.0.1:${quietPort}/api/fleet`)).json() as { parkedMinutes: number };
+  assert.equal(q.parkedMinutes, 30);
+});
+
+test("logo proxy: fixed provider URLs only, images only, never the vendored one, sandboxed headers", async () => {
+  const ok = await get("/logo/boat");
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("content-type"), "image/svg+xml");
+  assert.match(ok.headers.get("content-security-policy") ?? "", /sandbox/);
+  assert.equal((await get("/logo/lizard")).status, 404);
+  assert.equal((await get("/logo/orble")).status, 404);
+  assert.equal((await get("/logo/nope")).status, 404);
+  assert.equal((await get("/logo/boat/../../etc")).status, 404);
+  assert.equal((await realFetch(base() + "/logo/boat", { method: "POST" })).status, 405);
 });

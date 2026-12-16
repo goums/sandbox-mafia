@@ -55,3 +55,14 @@ html, body { margin: 0; height: 100%; background: var(--ink); color: #f3effa; fo
 
 .lineup-label { position: absolute; transform: translate(-50%, 0); text-align: center; pointer-events: none; text-shadow: 0 0 6px #000, 0 0 12px #000, 0 1px 2px #000; } .lineup-label b { display: block; font: 800 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--c); white-space: nowrap; } .lineup-label small { font: 600 8px var(--mono); color: #bdb6d6; text-transform: uppercase; letter-spacing: .1em; }
 body.lineup #board, body.lineup #radar, body.lineup #help, body.lineup #bar { display: none; }
+
+.blip { position: absolute; left: 0; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; background: rgba(8, 6, 16, .78); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 18px; color: #fff; cursor: pointer; pointer-events: auto; font: 800 11px var(--font); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 45%, transparent); }
+.blip i { width: 26px; height: 26px; display: block; } .blip i > * { width: 100%; height: 100%; }
+.blip b { display: none; } .blip small { display: none; font: 600 8px var(--mono); color: #bdb6d6; letter-spacing: .08em; }
+.blip.near b, .blip.near small { display: block; } .blip.near { flex-wrap: wrap; max-width: 200px; } .blip.near small { flex-basis: 100%; padding-left: 32px; margin-top: -9px; }
+.blip.dim { opacity: .55; }
+body.lineup .blip { display: none !important; }
+#legal { position: absolute; right: 14px; bottom: 10px; max-width: 340px; text-align: right; font: 600 9px/1.35 var(--mono); color: rgba(255, 255, 255, .45); letter-spacing: .03em; } #legal a { color: rgba(255, 255, 255, .6); }
+#settings { position: absolute; left: 330px; bottom: 62px; width: 280px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; backdrop-filter: blur(8px); font-size: 12px; display: grid; gap: 10px; }
+#settings h4 { margin: 0; font: 900 12px var(--font); letter-spacing: .2em; color: var(--gold); } #settings label { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #d9d3ee; }
+#settings select, #settings input[type=checkbox] { font: 600 11px var(--mono); background: #120e22; color: #fff; border: 1px solid var(--line); padding: 4px 6px; } #settings p { margin: 0; font-size: 10px; color: #8d86ab; line-height: 1.4; }

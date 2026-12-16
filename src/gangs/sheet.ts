@@ -1,5 +1,6 @@
-import { gangList, type GangVoice } from "./index";
-import { emblemAtlas } from "./emblemTexture";
+import { gangList, installLogoFallback, logoHtml, logoInfo, onLogoChange, setLogoBase, type GangVoice } from "./index";
+import { emblemAtlas, emblemTexture } from "./emblemTexture";
+import { emblemSvg } from "./emblems";
 import type { VoiceMood } from "./voices";
 
 function preview(voice: GangVoice, text: string) {
@@ -16,22 +17,29 @@ function preview(voice: GangVoice, text: string) {
 }
 
 const gallery = document.querySelector("main")!;
+installLogoFallback();
+if (new URLSearchParams(location.search).has("proxy")) setLogoBase("./logo");
 for (const gang of gangList) {
   const card = document.createElement("article");
   card.style.setProperty("--ink", gang.palette.neon);
   const options = Object.keys(gang.voice.lines).map((mood) => `<option>${mood}</option>`).join("");
   card.innerHTML = `
-    <div class="identity"><h2>${gang.name}</h2><small>${gang.provider}</small></div>
-    <div class="large">${gang.emblem}</div>
+    <div class="identity"><h2>${gang.provider}</h2><small>Loading</small></div>
     <div class="samples">
-      ${[24, 64].map((size) => `<figure style="--size:${size}px">${gang.emblem}<figcaption>${size}px</figcaption></figure>`).join("")}
-      <small>${gang.palette.primary}</small>
+      <figure>${logoHtml(gang.id, 80)}<figcaption>DOM</figcaption></figure>
+      <figure class="texture"><figcaption>Texture</figcaption></figure>
+      <figure>${emblemSvg(gang.id)}<figcaption>Fallback</figcaption></figure>
     </div>
     <div class="controls">
-      <select aria-label="${gang.name} mood">${options}</select>
-      <button type="button" aria-label="Play ${gang.name} line">▶ Play line</button>
+      <select aria-label="${gang.provider} mood">${options}</select>
+      <button type="button" aria-label="Play ${gang.provider} line">▶ Play line</button>
     </div>
     <output>${gang.motto}</output>`;
+  card.querySelector(".texture")!.prepend(emblemTexture(gang.id).image);
+  const status = card.querySelector("small")!;
+  onLogoChange((id) => {
+    if (gang.id === id) status.textContent = `Texture: ${logoInfo(id).source}`;
+  });
   const mood = card.querySelector("select")!;
   const output = card.querySelector("output")!;
   card.querySelector("button")!.onclick = () => {

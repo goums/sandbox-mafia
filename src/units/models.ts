@@ -13,17 +13,19 @@ export const rides = [
 /** Material codes carried per vertex, shared by all body and crew batches. */
 export const enum Finish {
   Rubber, Body, Paint, Edge, Chrome, Glass, Stripe, Head, Tail, Badge, Hood, Skin, Shirt, Coat, Red, Blue, Hub, Amber,
+  Port, Starboard, Timber, Ivory, Rescue, Beacon,
 }
 
 type Point = [number, number, number];
 
-class Model {
+/** Indexed flat-shaded primitives shared by the land and harbour fleets. */
+export class Model {
   private positions: number[] = [];
   private uv: number[] = [];
   private faces: number[] = [];
   private finishes: number[] = [];
 
-  private face(p: Point[], finish: Finish) {
+  face(p: Point[], finish: Finish) {
     const start = this.positions.length / 3;
     for (let i = 0; i < p.length; i++) {
       this.positions.push(...p[i]);
@@ -170,7 +172,7 @@ export function vehicleGeometry(tier: number) {
 }
 
 /** A pinstripe suit, bright lapels, brimmed hat, and a pose that reads from above. */
-export function crewGeometry(pose: "stand" | "hands" | "ride") {
+export function crewGeometry(pose: "stand" | "hands" | "ride" | "captain") {
   const m = new Model();
   const riding = pose === "ride", hands = pose === "hands";
   for (const side of [-1, 1]) {
@@ -193,6 +195,12 @@ export function crewGeometry(pose: "stand" | "hands" | "ride") {
   m.block(0, 0.99, 0.218, 0.083, 0.36, 0.032, Finish.Paint);
   m.block(0, 1.33, 0.072, 0.43, 0.39, 0.41, Finish.Skin, 0.09);
   m.block(0, 1.33, 0.289, 0.41, 0.1, 0.043, Finish.Rubber);
+  if (pose === "captain") {
+    m.block(0, 1.52, 0.09, 0.59, 0.09, 0.69, Finish.Rubber, 0.12);
+    m.block(0, 1.64, 0, 0.63, 0.21, 0.57, Finish.Ivory, 0.14, -0.04, -0.025);
+    m.block(0, 1.57, 0.27, 0.15, 0.13, 0.07, Finish.Amber);
+    return m.geometry();
+  }
   m.block(0, 1.53, 0, 0.79, 0.07, 0.68, Finish.Paint, 0.17);
   m.block(0, 1.64, 0, 0.54, 0.21, 0.48, Finish.Coat, 0.1, 0.045, 0.04);
   m.block(0, 1.59, 0, 0.54, 0.066, 0.5, Finish.Stripe, 0.1);
@@ -205,5 +213,28 @@ export function sirenGeometry() {
   m.block(0, 0.13, 0, 1.28, 0.115, 0.33, Finish.Rubber, 0.05);
   m.block(-0.32, 0.24, 0, 0.62, 0.185, 0.31, Finish.Blue, 0.06);
   m.block(0.32, 0.24, 0, 0.62, 0.185, 0.31, Finish.Red, 0.06);
+  return m.geometry();
+}
+
+/** A boxy emergency van with a white roof, reflective bands, and alternating beacons. */
+export function ambulanceGeometry() {
+  const m = new Model();
+  m.block(0, .46, 0, 2.05, .48, 4.79, Finish.Body, .15);
+  m.block(0, 1.32, -.58, 2.1, 1.93, 3.62, Finish.Ivory, .11);
+  m.block(0, 1.05, 1.52, 1.96, .92, 1.84, Finish.Ivory, .14);
+  m.block(0, 1.62, 1.62, 1.85, .87, 1.33, Finish.Glass, .11, .12, .24);
+  m.block(0, 2.06, 1.53, 1.81, .16, 1.03, Finish.Ivory, .11);
+  for (const side of [-1, 1]) {
+    m.wheel(1.087 * side, 1.52, .42, side);
+    m.wheel(1.087 * side, -1.56, .42, side);
+    m.block(1.059 * side, 1.02, -.58, .05, .29, 3.6, Finish.Rescue);
+    m.block(1.059 * side, 1.69, -.6, .056, .69, .21, Finish.Rescue);
+    m.block(1.059 * side, 1.69, -.6, .064, .21, .69, Finish.Rescue);
+    m.block(side * .42, 2.26, 1.54, .78, .26, .4, side > 0 ? Finish.Blue : Finish.Red, .058);
+    m.block(side * .6, .98, 2.42, .52, .26, .15, Finish.Head);
+    m.block(side * .77, 1.94, -2.38, .32, .37, .1, Finish.Tail);
+  }
+  m.panel(0, 2.3, -.54, .49, 1.54, Finish.Rescue);
+  m.panel(0, 2.31, -.54, 1.54, .49, Finish.Rescue);
   return m.geometry();
 }

@@ -76,6 +76,21 @@ export class Sheet {
     }, lotId);
   }
 
+  marquee(provider: string, name: string, neon: string) {
+    return this.tile("family:" + provider, c => {
+      const gradient = c.createLinearGradient(0, 0, 0, 128);
+      gradient.addColorStop(0, "#141324"); gradient.addColorStop(1, "#040914");
+      c.fillStyle = gradient; c.fillRect(0, 0, 512, 128);
+      c.fillStyle = neon; c.shadowColor = neon; c.shadowBlur = 9;
+      c.fillRect(7, 4, 498, 4); c.fillRect(7, 120, 498, 4);
+      c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 85px Arial,sans-serif";
+      c.fillText(provider, 256, 48, 455);
+      c.fillStyle = "#fff"; c.shadowBlur = 4; c.fillText(provider, 256, 47, 455);
+      c.fillStyle = neon; c.shadowBlur = 2; c.font = "bold 27px Arial,sans-serif";
+      c.fillText(`THE ${name.toUpperCase()}`, 256, 102, 433);
+    });
+  }
+
   windows(seed: number, tint: string, floors: number, skyline = false) {
     return this.tile(`windows:${seed}:${tint}:${floors}:${skyline}`, c => {
       const r = random(467 + seed);

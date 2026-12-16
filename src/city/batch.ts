@@ -5,36 +5,44 @@ import {
   type BufferGeometry, type Material, type Texture,
 } from "three";
 import { emblemAtlas } from "../gangs/emblemTexture";
-import { GANG_IDS, type ProviderId } from "../types";
-import type { TurfId } from "../layout";
-import { halo, Sheet, type Tile } from "./textures";
+import type { ProviderId } from "../types";
+import type { Lot } from "../layout";
+import { halo, paint, Sheet, type Tile } from "./textures";
+import { Growth, growVertex, Layer, PARCEL_COUNT, parcel } from "./growth";
+export { district } from "./growth";
 
 /** All city animation controls live in these shared uniforms. */
 export class CityArt {
-  readonly shops = new Sheet(5, 17);
+  readonly shops = new Sheet(5, 21);
   readonly projects = new Sheet(6, 18);
+  readonly growth = new Growth();
   readonly glow = halo(false);
   readonly wet = halo(true);
+  readonly beam = paint(64, 64, c => {
+    const g = c.createLinearGradient(0, 0, 64, 0);
+    g.addColorStop(0, "#ffffff00"); g.addColorStop(.19, "#ffffffaa");
+    g.addColorStop(.5, "#ffffffee"); g.addColorStop(.81, "#ffffffaa"); g.addColorStop(1, "#ffffff00");
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  });
   readonly time = { value: 0 };
   readonly status = { value: new Float32Array(16) };
   readonly selected = { value: -1 };
 
   dispose() {
-    this.shops.map.dispose(); this.projects.map.dispose(); this.glow.dispose(); this.wet.dispose();
+    this.shops.map.dispose(); this.projects.map.dispose(); this.glow.dispose(); this.wet.dispose(); this.beam.dispose();
   }
 }
 
-/** Zero is unowned scenery. */
-export const district = (id: TurfId) => id === "free" ? 14 : id === "plaza" ? 0 : 1 + GANG_IDS.indexOf(id);
-
 /** City vertex effects, independent of the renderer's post-processing quality. */
 export const enum Effect {
-  None, Edge, Flicker, Fire, Smoke, Beacon, NoKey, Caution, Highlight, Marquee,
+  None, Edge, Flicker, Fire, Smoke, Beacon, NoKey, Caution, Highlight, Marquee, Sweep, Lighthouse, Logo,
 }
 
 const controls = `
-attribute vec2 cityData;
+attribute vec3 cityData;
+attribute vec4 parcelData;
 attribute vec4 cityTile;
+uniform vec4 plots[${PARCEL_COUNT}];
 uniform float cityTime;
 uniform float cityStatus[16];
 uniform float citySelected;
@@ -79,10 +87,26 @@ if (fx == ${Effect.Highlight}.0) {
 #endif
 `;
 
+const projection = `
+vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
+bool keepAspect = fx == ${Effect.Logo}.0;
+if (fx == ${Effect.Sweep}.0 || fx == ${Effect.Lighthouse}.0) {
+  bool atSea = fx == ${Effect.Lighthouse}.0;
+  float a = atSea ? t*.51 : t*.66 + seed;
+  vec2 dir = vec2(cos(a),sin(a));
+  float len = atSea ? 37. : 19.;
+  float spread = (uv.x - .5) * (.28 + uv.y * (atSea ? 11. : 6.));
+  mvPosition.xz = instanceMatrix[3].xz + dir * uv.y * len + vec2(-dir.y,dir.x)*spread;
+  mvPosition.y = instanceMatrix[3].y + uv.y * (atSea ? -4. : 17.);
+  vColor.rgb *= (1. - uv.y) * (atSea ? .23 : .18);
+}
+${growVertex}
+`;
+
 type Shape = "box" | "disc" | "cone" | "gem" | "ring" | "plane";
-type Finish = "matte" | "lit" | "shops" | "projects" | "glow" | "wet" | "shade" | "emblems";
+type Finish = "matte" | "lit" | "shops" | "projects" | "glow" | "wet" | "shade" | "emblems" | "beam";
 type Pigment = string | Color;
-type Piece = { matrix: Matrix4; color: Color; area: number; effect: Effect; tile: Tile; lot?: string };
+type Piece = { matrix: Matrix4; color: Color; area: number; effect: Effect; tile: Tile; plot: Tile; neighbor: number };
 type Pack = { shape: Shape; finish: Finish; parts: Piece[] };
 const full: Tile = [0, 0, 1, 1];
 const up = new Vector3(0, 1, 0);
@@ -99,12 +123,12 @@ function geometry(shape: Shape): BufferGeometry {
 }
 
 function material(art: CityArt, finish: Finish): Material {
-  const additive = finish === "glow" || finish === "wet";
+  const additive = finish === "glow" || finish === "wet" || finish === "beam";
   const shaded = finish === "shade";
   let map: Texture | null = null;
   if (finish === "shops" || finish === "projects") map = art[finish].map;
   else if (finish === "glow" || shaded) map = art.glow;
-  else if (finish === "wet") map = art.wet;
+  else if (finish === "wet" || finish === "beam") map = art[finish];
   else if (finish === "emblems") map = emblemAtlas(256).texture;
   const m = finish === "matte" ? new MeshLambertMaterial({ flatShading: true }) : new MeshBasicMaterial({ map });
   if (map) m.side = DoubleSide;
@@ -116,7 +140,10 @@ function material(art: CityArt, finish: Finish): Material {
     shader.uniforms.cityTime = art.time;
     shader.uniforms.cityStatus = art.status;
     shader.uniforms.citySelected = art.selected;
-    shader.vertexShader = controls + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n${animation}`);
+    shader.uniforms.plots = art.growth.values;
+    shader.vertexShader = controls + shader.vertexShader
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${animation}`)
+      .replace("#include <project_vertex>", projection);
   };
   return m;
 }
@@ -125,14 +152,19 @@ function material(art: CityArt, finish: Finish): Material {
 export class Batch {
   readonly group = new Group();
   private packs = new Map<string, Pack>();
-  private swaps = new Map<string, { mesh: InstancedMesh; index: number; matrix: Matrix4 }[]>();
   private obj = new Object3D();
   private axis = new Vector3();
   private meshes: InstancedMesh<BufferGeometry, Material>[] = [];
   area = 0;
-  lot?: string;
+  private plot: Tile = [0, 0, 0, 0];
+  private neighbor = 0;
 
   constructor(readonly art: CityArt) {}
+
+  layer(lot?: Lot, layer = Layer.Static, neighbor?: Lot) {
+    this.plot = lot ? [lot.x, lot.z, parcel(lot), layer] : [0, 0, 0, 0];
+    this.neighbor = neighbor ? parcel(neighbor) : 0;
+  }
 
   private add(shape: Shape, finish: Finish, color: Pigment, power: number, effect: Effect, tile: Tile = full) {
     const key = `${shape}:${finish}`;
@@ -140,7 +172,7 @@ export class Batch {
     if (!pack) this.packs.set(key, pack = { shape, finish, parts: [] });
     this.obj.updateMatrix();
     pack.parts.push({
-      matrix: this.obj.matrix.clone(), color: new Color(color).multiplyScalar(power), area: this.area, effect, tile, lot: this.lot,
+      matrix: this.obj.matrix.clone(), color: new Color(color).multiplyScalar(power), area: this.area, effect, tile, plot: this.plot, neighbor: this.neighbor,
     });
   }
 
@@ -173,7 +205,7 @@ export class Batch {
 
   emblem(id: ProviderId, x: number, y: number, z: number, size: number, pitch: number) {
     const [u, v, right, top] = emblemAtlas(256).uv(id);
-    this.face(x, y, z, size, size, [u, v, right - u, top - v], 1.52, pitch, 0, Effect.None, "emblems");
+    this.face(x, y, z, size, size, [u, v, right - u, top - v], 1, pitch, 0, Effect.Logo, "emblems");
   }
 
   pad(x: number, y: number, z: number, w: number, d: number, color: Pigment, power = 1, yaw = 0, effect = Effect.None) {
@@ -190,32 +222,21 @@ export class Batch {
       const mesh = new InstancedMesh(geo, m, parts.length);
       mesh.name = `city:${shape}:${finish}`;
       if (finish === "shade") mesh.renderOrder = -1;
-      const data = new Float32Array(parts.length * 2), tiles = new Float32Array(parts.length * 4);
+      const data = new Float32Array(parts.length * 3), tiles = new Float32Array(parts.length * 4), plots = new Float32Array(parts.length * 4);
       parts.forEach((p, i) => {
         mesh.setMatrixAt(i, p.matrix); mesh.setColorAt(i, p.color);
-        data[i * 2] = p.area; data[i * 2 + 1] = p.effect; tiles.set(p.tile, i * 4);
-        if (p.lot) {
-          let group = this.swaps.get(p.lot);
-          if (!group) this.swaps.set(p.lot, group = []);
-          group.push({ mesh, index: i, matrix: p.matrix });
-        }
+        data[i * 3] = p.area; data[i * 3 + 1] = p.effect; data[i * 3 + 2] = p.neighbor;
+        tiles.set(p.tile, i * 4); plots.set(p.plot, i * 4);
       });
-      geo.setAttribute("cityData", new InstancedBufferAttribute(data, 2));
+      geo.setAttribute("cityData", new InstancedBufferAttribute(data, 3));
+      geo.setAttribute("parcelData", new InstancedBufferAttribute(plots, 4));
       geo.setAttribute("cityTile", new InstancedBufferAttribute(tiles, 4));
       mesh.computeBoundingSphere();
+      if (finish === "beam" && mesh.boundingSphere) mesh.boundingSphere.radius += 40;
       this.group.add(mesh); this.meshes.push(mesh);
     }
     this.packs.clear();
     return this.group;
-  }
-
-  showFiller(id: string, visible: boolean) {
-    const parts = this.swaps.get(id);
-    if (!parts) return;
-    for (const { mesh, index, matrix } of parts) {
-      mesh.setMatrixAt(index, visible ? matrix : this.obj.matrix.makeScale(0, 0, 0));
-      mesh.instanceMatrix.needsUpdate = true;
-    }
   }
 
   dispose() {

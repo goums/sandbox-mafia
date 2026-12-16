@@ -1,4 +1,4 @@
-import { GANGS } from "../gangs";
+import { GANGS, logoHtml } from "../gangs";
 import { computeGangScores, type GangScore, type ScoreBy } from "../score";
 import type { ProviderId, Unit } from "../types";
 
@@ -28,9 +28,9 @@ export function createBoard(o: BoardOptions) {
     const pct = max > 0 ? Math.max(value > 0 ? 6 : 0, Math.round((value / max) * 100)) : 0;
     const st = status[s.gang];
     const note = st === "dormant" ? `<span class="note">NO KEY</span>` : st === "error" ? `<span class="note err">LOCKED OUT</span>` : "";
-    return `<li data-gang="${s.gang}" style="--c:${g.palette.primary};--n:${g.palette.neon}" class="${s.running ? "" : "idle"}" title="${esc(g.name)} · ${esc(g.provider)} · boss ${esc(g.boss)}">
-      <b class="rk">${s.rank}</b><i class="em">${g.emblem}</i>
-      <span class="nm"><strong>${esc(g.name)}</strong>${note}<em class="bar"><u style="width:${pct}%"></u></em></span>
+    return `<li data-gang="${s.gang}" style="--c:${g.palette.primary};--n:${g.palette.neon}" class="${s.running ? "" : "idle"}" title="${esc(g.provider)} — ${esc(g.name)} · boss ${esc(g.boss)}">
+      <b class="rk">${s.rank}</b><i class="em">${logoHtml(s.gang, 30)}</i>
+      <span class="nm"><strong>${esc(g.provider)}</strong><small class="epi">${esc(g.name)}</small>${note}<em class="bar"><u style="width:${pct}%"></u></em></span>
       <span class="nu"><b>${s.running}</b><small>run</small></span><span class="nu v"><b>${s.vcpu}</b><small>vCPU</small></span></li>`;
   }
   function render() {

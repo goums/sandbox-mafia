@@ -1,4 +1,4 @@
-/** A procedural waterfront city. Permanent blocks and live project hideouts have separate lifetimes. */
+/** Procedural waterfront city. Lot layers and animated ownership share a permanent instanced scene. */
 import { Group } from "three";
 import type { CityFactory } from "../contracts";
 import { GANG_IDS } from "../types";
@@ -15,10 +15,6 @@ export const createCity: CityFactory = ({ scene }) => {
   scene.add(root);
   let road: ReturnType<typeof roadway> | undefined;
   let disposeHarbor: (() => void) | undefined;
-  let projects: Batch | undefined;
-  let occupied = new Set<string>();
-  let signature = "";
-
   return {
     setLayout(layout) {
       if (!road) {
@@ -29,20 +25,13 @@ export const createCity: CityFactory = ({ scene }) => {
         disposeHarbor = harbor(world, layout);
         root.add(road.mesh, world.build());
       }
-      const next = layout.houses.filter(h => h.gang !== "free");
-      const key = JSON.stringify(next.map(h => [h.lot.id, h.label, h.overflow]));
-      if (key === signature) return;
-      signature = key;
-      const active = new Set(next.map(h => h.lot.id));
-      for (const id of occupied) if (!active.has(id)) world.showFiller(id, true);
-      for (const id of active) if (!occupied.has(id)) world.showFiller(id, false);
-      occupied = active;
-      projects?.dispose();
-      projects = new Batch(art);
-      hideouts(projects, layout);
-      root.add(projects.build());
+      art.growth.set(layout);
+      hideouts(world, layout);
     },
-    update(_dt, time) { art.time.value = time; },
+    update(_dt, time) {
+      art.time.value = time;
+      art.growth.tick(time);
+    },
     setHighlightedTurf(id) { art.selected.value = id === null ? -1 : district(id); },
     setGangStatus(statuses) {
       for (const id of GANG_IDS) {
@@ -53,7 +42,7 @@ export const createCity: CityFactory = ({ scene }) => {
     dispose() {
       root.removeFromParent();
       road?.dispose(); disposeHarbor?.();
-      world.dispose(); projects?.dispose(); art.dispose();
+      world.dispose(); art.dispose();
     },
   };
 };

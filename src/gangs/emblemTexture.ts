@@ -1,6 +1,10 @@
 import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
 import { GANG_IDS, type ProviderId } from "../types";
-import { emblemSvg } from "./emblems";
+import { GANG_BASE } from "./defs";
+import { monogram } from "./emblems";
+import { loadLogo, logoInfo, logoPlate, onLogoChange } from "./logos";
+
+export { logoInfo };
 
 const cache = new Map<string, CanvasTexture>();
 const atlases = new Map<number, EmblemAtlas>();
@@ -22,28 +26,45 @@ function blank(size: number): CanvasTexture {
   return texture;
 }
 
-async function paint(texture: CanvasTexture, id: ProviderId, x: number, y: number, size: number) {
-  try {
-    const context = texture.image?.getContext("2d");
-    if (!context) return;
-    const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(emblemSvg(id))}`;
-    await image.decode();
-    context.drawImage(image, x, y, size, size);
+function paint(texture: CanvasTexture, id: ProviderId, x: number, y: number, size: number) {
+  const context = texture.image?.getContext("2d");
+  if (!context) return;
+  const draw = (image: HTMLImageElement | null) => {
+    const { initial, ink, background } = monogram(id);
+    context.clearRect(x, y, size, size);
+    context.fillStyle = image ? logoPlate(id) : background;
+    context.beginPath();
+    context.roundRect(x, y, size, size, size * .18);
+    context.fill();
+    if (image) {
+      const scale = size * .82 / Math.max(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+      context.drawImage(image, x + (size - w) / 2, y + (size - h) / 2, w, h);
+    } else {
+      context.fillStyle = ink;
+      context.textAlign = "center";
+      context.font = `bold ${size * .59}px sans-serif`;
+      context.fillText(initial, x + size / 2, y + size * .62);
+      context.font = `bold ${size * .14}px sans-serif`;
+      context.fillText(GANG_BASE[id].provider, x + size / 2, y + size * .84, size * .86);
+    }
     texture.needsUpdate = true;
-  } catch {
-    // A failed SVG decode leaves just this decal transparent.
-  }
+  };
+  draw(null);
+  onLogoChange((changed, image) => { if (changed === id) draw(image); });
+  const ready = logoInfo(id).ready;
+  const result = loadLogo(id);
+  if (ready) void result.then(draw);
 }
 
-/** A square canvas texture of the gang's emblem (transparent background). Fills in asynchronously once the SVG decodes; cached per id+size. */
+/** Square, cached logo plate. Text is visible until a CORS-clean mark arrives. */
 export function emblemTexture(id: ProviderId, size = 256): CanvasTexture {
   const key = `${id}:${size}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const texture = blank(size);
   cache.set(key, texture);
-  void paint(texture, id, 0, 0, size);
+  paint(texture, id, 0, 0, size);
   return texture;
 }
 
@@ -56,7 +77,7 @@ export function emblemAtlas(size = 128): EmblemAtlas {
   GANG_IDS.forEach((id, index) => {
     const x = index % GRID * size;
     const y = Math.floor(index / GRID) * size;
-    void paint(texture, id, x + gutter, y + gutter, size - 2 * gutter);
+    paint(texture, id, x + gutter, y + gutter, size - 2 * gutter);
   });
   const atlas: EmblemAtlas = {
     texture,

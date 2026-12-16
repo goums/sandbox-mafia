@@ -16,6 +16,8 @@ export class DemoFleet {
   private units = new Map<string, Unit>();
   private r: () => number;
   private counter = 0;
+  /** The first few stopped units of a fresh demo stopped minutes ago, so parked cars are visible at once. */
+  private recentStops = 7;
   constructor(seed = 1931, scale = 1) {
     this.r = rng(seed);
     for (const p of GANG_IDS) for (let i = 0, n = Math.round(GANG_SIZE[p] * scale); i < n; i++) this.spawn(p, true);
@@ -29,17 +31,25 @@ export class DemoFleet {
     const state: UnitState = initial ? (roll < 0.12 ? "stopped" : roll < 0.62 ? "running" : roll < 0.8 ? "sleeping" : roll < 0.9 ? "deploying" : "error") : "deploying";
     const idn = (++this.counter).toString(36).padStart(3, "0");
     const providerId = `${provider.slice(0, 3)}_${Math.floor(r() * 1e6).toString(36)}${idn}`;
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
     const u: Unit = {
       id: `${provider}:${providerId}`, provider, providerId,
       name: project ? `${project}-${this.pick(["worker", "build", "dev", "preview", "agent", "runner"])}-${idn}` : `sbx-${idn}`,
       state, rawState: state, vcpu, memGb, diskGb: memGb * 8, region: this.pick(REGIONS),
       createdAt: new Date(Date.now() - Math.floor(r() * 36 * 3600e3)).toISOString(),
       command: state === "running" && r() < 0.75 ? this.pick(COMMANDS) : undefined,
+      stoppedAt: state === "stopped" ? ago(this.recentStops-- > 0 ? 1.5 + r() * 24 : 40 + r() * 600) : undefined,
       project, projectSource: project ? "label:project" : undefined,
       metadata: project ? { project, owner: this.pick(["ana", "kofi", "li", "sam", "noor"]), ref: this.pick(["main", "feat/heist", "fix/leak", "release"]) } : { note: "no labels" },
     };
     this.units.set(u.id, u);
     return u;
+  }
+  /** A running unit gets shut down right now (demo mode triggers one every ~20 s so the shootout can be seen without real shutdowns). */
+  shutdown(): Unit[] {
+    const running = [...this.units.values()].filter((u) => u.state === "running" || u.state === "sleeping");
+    if (running.length) { const u = this.pick(running); u.state = "stopped"; u.rawState = "stopped"; u.command = undefined; u.stoppedAt = new Date().toISOString(); }
+    return this.snapshot();
   }
   snapshot(): Unit[] { return [...this.units.values()].map((u) => ({ ...u, metadata: { ...u.metadata } })); }
   /** One random event per call. Pass `now` to keep tests deterministic about elapsed time (unused for state). */
@@ -50,12 +60,12 @@ export class DemoFleet {
     else if (roll < 0.3) { const u = this.pick(all); this.units.delete(u.id); }
     else {
       const u = this.pick(all);
-      const to = (state: UnitState, command?: string) => { u.state = state; u.rawState = state; u.command = command; };
+      const to = (state: UnitState, command?: string) => { u.state = state; u.rawState = state; u.command = command; u.stoppedAt = state === "stopped" ? new Date().toISOString() : undefined; };
       if (u.state === "deploying") to("running", this.pick(COMMANDS));
       else if (u.state === "running") { if (this.r() < 0.4) to("sleeping"); else if (this.r() < 0.06) to("error"); else u.command = this.pick(COMMANDS); }
       else if (u.state === "sleeping") to("running", this.pick(COMMANDS));
       else if (u.state === "error") to("stopped");
-      else if (u.state === "stopped" && this.r() < 0.3) this.units.delete(u.id);
+      else if (u.state === "stopped" && this.r() < 0.3 && !(Date.now() - Date.parse(u.stoppedAt ?? "") < 35 * 60_000)) this.units.delete(u.id);
     }
     return this.snapshot();
   }
