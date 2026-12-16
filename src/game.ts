@@ -28,7 +28,7 @@ export interface Game {
   positionOf(id: string): { x: number; y: number; z: number } | undefined;
   /** Frame callback with the camera rig, after the scene updated */
   onFrame(fn: (dt: number) => void): void;
-  stats(): { fps: number; level: number; drawn: number; calls: number; triangles: number; byState: Record<string, number> };
+  stats(): { fps: number; updateMs: number; submitMs: number; level: number; drawn: number; calls: number; triangles: number; byState: Record<string, number> };
   dispose(): void;
 }
 
@@ -73,18 +73,24 @@ export function createGame(opts: GameOptions): Game {
   resize();
   rig.overview(true);
 
+  let updateMs = 0, submitMs = 0;
   let raf = 0, last = performance.now(), t0 = last, frames = 0, fps = 60, acc = 0;
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now; acc += dt; frames++;
+    const raw = (now - last) / 1000;
+    const dt = Math.min(0.1, raw);
+    last = now; acc += raw; frames++;
     if (acc >= 0.5) { fps = frames / acc; frames = 0; acc = 0; }
     const time = (now - t0) / 1000;
+    const c0 = performance.now();
     rig.update(dt);
     city.update(dt, time);
     units.update(dt, time);
     for (const f of frameFns) f(dt);
+    const c1 = performance.now();
     fx.render(dt, time);
+    const c2 = performance.now();
+    updateMs += (c1 - c0 - updateMs) * 0.05; submitMs += (c2 - c1 - submitMs) * 0.05;
   };
   raf = requestAnimationFrame(loop);
 
@@ -119,7 +125,7 @@ export function createGame(opts: GameOptions): Game {
     onFrame: (fn) => { frameFns.push(fn); },
     stats() {
       const s = units.stats();
-      return { fps, level: fx.level, drawn: s.drawn, byState: s.byState, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      return { fps, updateMs, submitMs, level: fx.level, drawn: s.drawn, byState: s.byState, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
     },
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); rig.dispose(); units.dispose(); city.dispose(); fx.dispose(); renderer.dispose(); canvas.remove(); void latest; },
   };

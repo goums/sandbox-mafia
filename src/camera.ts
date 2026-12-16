@@ -60,7 +60,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, onClick: (ray: Raycas
     const vfov = FOV * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const needH = (d * Math.sin(PITCH) + 20) / 2 / Math.tan(vfov / 2);
     const needW = (w + 20) / 2 / Math.tan(hfov / 2);
-    return Math.max(needH, needW) * 1.02;
+    return Math.max(needH, needW) * 1.12;
   }
   const rig: CameraRig = {
     camera,
