@@ -14,7 +14,7 @@ Each of the 13 cloud providers is a **gang** with its own turf, colours and embl
 
 Click a car for a short mob-style line in the gang's voice (Web Speech API, so it speaks in your browser) and its rap sheet. The **Biggest gang** scoreboard ranks your gangs by sandboxes running and vCPU.
 
-**Demo with fake gangs:** https://goums.github.io/sandboxmafia/ (everything runs in your browser; no keys).
+**Demo with fake gangs:** https://goums.github.io/sandbox-mafia/ (everything runs in your browser; no keys).
 
 ## Quick start (your own sandboxes)
 
@@ -23,7 +23,7 @@ Click a car for a short mob-style line in the gang's voice (Web Speech API, so i
 echo 'BRIQ_API_KEY=...' >> .env
 
 # 2. One command
-npx github:goums/sandboxmafia
+npx github:goums/sandbox-mafia
 ```
 
 It reads `.env` (and the environment), opens http://127.0.0.1:1931/, and shows the running sandboxes of every provider you gave a key for. The other gangs' turfs stay dark with a NO KEY sign. Node 20+.

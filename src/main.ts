@@ -12,7 +12,7 @@ import { GANG_IDS, type FleetSnapshot, type ProviderId, type Unit } from "./type
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
-const ONE_LINER = "npx github:goums/sandboxmafia";
+const ONE_LINER = "npx github:goums/sandbox-mafia";
 
 let all: Unit[] = [];
 let shown: Unit[] = [];
@@ -89,7 +89,7 @@ function renderBar() {
   bar.innerHTML = `<button id="b-over" title="Show the whole city (Home)">CITY</button>
     <button id="b-ret" class="${showRetired ? "on" : ""}" ${retiredCount ? "" : "disabled"} title="Retired (stopped) sandboxes are hidden by default">${showRetired ? "HIDE" : "+" + retiredCount} RETIRED</button>
     <button id="b-mute" class="${isMuted() ? "" : "on"}" title="Mob voice lines">${isMuted() ? "VOICE OFF" : "VOICE ON"}</button>
-    <a href="https://github.com/goums/sandboxmafia" target="_blank" rel="noopener">SOURCE</a>`;
+    <a href="https://github.com/goums/sandbox-mafia" target="_blank" rel="noopener">SOURCE</a>`;
   $("b-over").onclick = () => game.overview();
   $("b-ret").onclick = () => { showRetired = !showRetired; apply(); if (live) void pollLive(); };
   $("b-mute").onclick = () => { setMuted(!isMuted()); renderBar(); };
@@ -109,7 +109,7 @@ function gate(show: boolean) {
   const el = $("gate");
   el.hidden = !show;
   if (!show) return;
-  el.innerHTML = `<b>Hosted demo with fake gangs.</b> To see your own sandboxes, run it on your machine (keys stay local):<code>${ONE_LINER}</code><button>Copy</button><a href="https://github.com/goums/sandboxmafia#quick-start" target="_blank" rel="noopener">How</a>`;
+  el.innerHTML = `<b>Hosted demo with fake gangs.</b> To see your own sandboxes, run it on your machine (keys stay local):<code>${ONE_LINER}</code><button>Copy</button><a href="https://github.com/goums/sandbox-mafia#quick-start" target="_blank" rel="noopener">How</a>`;
   el.querySelector("button")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
 }
 

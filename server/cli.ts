@@ -8,7 +8,7 @@ import { loadEnvFile } from "./env";
 
 const HELP = `Sandbox Mafia: your sandboxes as a night-city crime game.
 
-  npx github:goums/sandboxmafia [options]
+  npx github:goums/sandbox-mafia [options]
 
 Options
   --env <file>   .env file with the provider keys (default: ./.env)

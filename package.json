@@ -1,5 +1,5 @@
 {
-  "name": "sandboxmafia",
+  "name": "sandbox-mafia",
   "version": "0.1.0",
   "private": false,
   "type": "module",
@@ -25,7 +25,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   },
-  "bin": { "sandboxmafia": "bin/sandboxmafia.mjs" },
+  "bin": { "sandbox-mafia": "bin/sandboxmafia.mjs", "sandboxmafia": "bin/sandboxmafia.mjs" },
   "files": ["bin", "dist", "dist-server", ".env.example", "README.md"],
   "engines": { "node": ">=20" }
 }

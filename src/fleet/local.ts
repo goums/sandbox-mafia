@@ -1,6 +1,6 @@
 import type { FleetSnapshot } from "../types";
 
-/** The local server (npx github:goums/sandboxmafia) serves /api/fleet next to the page; on GitHub Pages there is none. */
+/** The local server (npx github:goums/sandbox-mafia) serves /api/fleet next to the page; on GitHub Pages there is none. */
 export async function fetchLocal(stopped: boolean, signal?: AbortSignal): Promise<FleetSnapshot | null> {
   try {
     const res = await fetch(`./api/fleet${stopped ? "?stopped=1" : ""}`, { cache: "no-store", signal });
