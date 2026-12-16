@@ -96,15 +96,16 @@ if (fx == ${Effect.Lighthouse}.0) {
   float spread = (uv.x - .5) * (.28 + uv.y * 11.);
   mvPosition.xz = instanceMatrix[3].xz + dir * uv.y * 37. + vec2(-dir.y,dir.x)*spread;
   mvPosition.y = instanceMatrix[3].y - uv.y * 4.;
-  vColor.rgb *= (1. - uv.y) * .19;
+  vColor.rgb *= (1. - uv.y) * .09;
 }
 ${growVertex}
 float raise = 0.;
 if (fx == ${Effect.MarqueeName}.0 || fx == ${Effect.Logo}.0) {
   float tier = plots[int(parcelData.z)].w;
-  float y = mix(5.3, instanceMatrix[3].y * (.40 + .15 * tier) + 2.1, min(1., tier));
+  float farView = smoothstep(125., 365., cameraPosition.y);
+  float y = 2.9 + 3. * farView + mix(5.3, instanceMatrix[3].y * (.40 + .15 * tier) + 2.1, min(1., tier));
   mvPosition = modelViewMatrix * vec4(parcelData.x, y, parcelData.y, 1.);
-  float scale = min(1., cameraPosition.y / 70.) + .71 * smoothstep(125., 365., cameraPosition.y);
+  float scale = min(1., cameraPosition.y / 70.) + .46 * farView;
   vec2 dimensions = vec2(instanceMatrix[0].x, instanceMatrix[1].y);
   mvPosition.xy += (position.xy * dimensions + vec2(instanceMatrix[3].x - parcelData.x, 0.)) * scale;
   raise = fx == ${Effect.Logo}.0 ? 9.1 : 9.;

@@ -16,13 +16,13 @@ function house(b: Batch, lot: Lot, id: ProviderId) {
   const { x, z } = lot, { primary, neon, dark } = GANG_BASE[id].palette;
   const dir = id === "boat" ? -1 : 1;
   const cz = z - dir * 2.95, front = z + dir * 1.6;
-  const wall = mix("#43516b", primary, .39);
+  const wall = mix("#394762", primary, .23);
   b.pool(x + .75, .132, cz + .82, 31, 25, ink, 1, "shade");
   b.box(x, 2.29, cz, 13.25, 4.58, 9.1, wall);
   b.box(x, 3.98, cz, 13.42, 1.02, 9.17, dark);
-  b.box(x, 4.72, cz, 13.82, .59, 9.54, primary);
-  b.box(x, 5.04, cz, 12.91, .21, 8.66, mix("#37455c", primary, .22));
-  const glass = mix("#617b9b", primary, .23);
+  b.box(x, 4.72, cz, 13.82, .59, 9.54, mix("#4b5b71", primary, .53));
+  b.box(x, 5.04, cz, 12.91, .21, 8.66, mix("#33425b", primary, .125));
+  const glass = mix("#556983", primary, .14);
   for (const s of [-1, 1]) {
     const skylight = cz + s * 3.14;
     const center = x + s * 2.71;
@@ -45,7 +45,7 @@ function house(b: Batch, lot: Lot, id: ProviderId) {
     b.pad(x, .068, z + 4.56, 14.5, .11, "#8393a2", .52);
   }
   const tile = b.art.projects.tile("unused", () => {}, lot.id);
-  b.face(x, 5.56, cz, 12.08, 3.56, tile, 1, 0, 0, Effect.Project, "projects");
+  b.face(x, 5.56, cz, 10.2, 2.81, tile, 1, 0, 0, Effect.Project, "projects");
 }
 
 function courtyard(b: Batch, lot: Lot, tint: string) {
@@ -82,8 +82,8 @@ function filler(b: Batch, { x, z, slot }: Lot) {
   const cz = z + Math.sign(slot - 4) * 1.72;
   b.pool(x + .58, .11, cz + .73, w * 2.41, d * 2.41, ink, .93, "shade");
   b.box(x, .86, cz, w, 1.72, d, "#293344");
-  b.box(x, 1.78, cz, w + .38, .28, d + .38, "#424d60");
-  b.box(x, 1.93, cz, w - .56, .12, d - .56, "#353f50");
+  b.box(x, 1.78, cz, w + .38, .28, d + .38, "#515a72");
+  b.box(x, 1.93, cz, w - .56, .12, d - .56, "#414b60");
   b.box(x, .77, cz + d / 2, w * .58, 1.54, .18, ink);
 }
 

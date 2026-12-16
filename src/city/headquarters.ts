@@ -12,8 +12,9 @@ const plates = new Map(GANG_IDS.map(id => [id, { y: 0, size: 0, offset: 0 }]));
 
 export function crownPlate(id: ProviderId, tier: number, cameraY: number) {
   const t = Math.min(1, Math.max(0, (cameraY - 125) / 240));
-  const scale = Math.min(1, cameraY / 70) + .71 * t * t * (3 - 2 * t);
-  const y = tier ? roofHeight(id) * (.4 + .15 * tier) + 2.1 : 5.3;
+  const far = t * t * (3 - 2 * t);
+  const scale = Math.min(1, cameraY / 70) + .46 * far;
+  const y = (tier ? roofHeight(id) * (.4 + .15 * tier) + 2.1 : 5.3) + 2.9 + 3 * far;
   const plate = plates.get(id)!;
   plate.y = y; plate.offset = -6.58 * scale; plate.size = 4.02 * scale;
   return plate;

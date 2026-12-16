@@ -5,7 +5,15 @@ import { random } from "./textures";
 
 export function harbor(b: Batch, layout: CityLayout) {
   const { shoreZ, rect } = layout.harbor;
-  b.pad(0, -.12, shoreZ - 440, 2000, 880, "#142c44");
+  const sea = b.art.shops.tile("sea", c => {
+    const gradient = c.createLinearGradient(0, 128, 0, 99);
+    gradient.addColorStop(0, "#224660");
+    gradient.addColorStop(.14, "#183851");
+    gradient.addColorStop(.67, "#142740");
+    gradient.addColorStop(1, "#151c2c");
+    c.fillStyle = gradient; c.fillRect(0, 0, 512, 128);
+  });
+  b.face(0, -.12, shoreZ - 440, 2000, 880, sea, 1, -Math.PI / 2);
   const r = random(124);
   for (let i = 0; i < 185; i++) {
     const x = (r() - .5) * 440, z = shoreZ - 5 - r() * 114;

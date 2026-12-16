@@ -1,5 +1,6 @@
 import { GANG_BASE } from "../gangs/defs";
 import type { CityLayout, Turf } from "../layout";
+import type { ProviderId } from "../types";
 import { Batch, district, Effect } from "./batch";
 import { mix } from "./facades";
 import { isGang } from "./growth";
@@ -7,6 +8,10 @@ import { mint } from "./park";
 import { random } from "./textures";
 
 const iron = "#354055";
+const pavement: Partial<Record<ProviderId, string>> = {
+  agents37: "#b2cb43", styne: "#ed965a", instabox: "#0ab69f", superserve: "#84f2a2",
+  boat: "#2550ed", depot: "#0abede", orble: "#764cf3", munito: "#ae2dec",
+};
 
 export function lamp(b: Batch, x: number, z: number, direction: number, color: string, h = 4.6) {
   const tip = x + direction * 1.1;
@@ -40,7 +45,7 @@ function border(b: Batch, turf: Turf, tint: string) {
       b.pad(cx, .099, cz, across ? length : 1.3, across ? 1.3 : length, "#152131");
       b.pad(cx, .14, cz, across ? length : .7, across ? .7 : length, tint, .84, 0, Effect.Edge);
       b.pad(cx, .16, cz, across ? length : 1.37, across ? 1.37 : length, tint, 2, 0, Effect.Highlight);
-      b.pool(cx, .165, cz, across ? 94 : 6, across ? 6 : 94, tint, .135);
+      b.pool(cx, .165, cz, across ? 94 : 6, across ? 6 : 94, tint, .092);
     }
     for (const t of [-1, 1]) {
       const cx = x + s * half, cz = z + t * half;
@@ -73,9 +78,8 @@ export function streets(b: Batch, layout: CityLayout) {
   const { bounds, pitch } = layout;
   const asphalt = b.art.shops.tile("district", paving, "district", 4);
   const width = bounds.x1 - bounds.x0, depth = bounds.z1 - bounds.z0;
-  b.pad(0, -.05, 6, width + 32, depth + 20, "#20293a");
-  b.box(0, -.08, bounds.z1 + 16, width + 32, .46, .6, iron);
-  for (const s of [-1, 1]) b.box(s * (bounds.x1 + 16), -.08, 6, .6, .46, depth + 20, iron);
+  b.pad(0, -.07, 6, width + 32, depth + 20, "#192132");
+  b.pad(0, -.05, 0, width + 8, depth + 8, "#20293a");
   for (const { i, j, x, z } of layout.streets.nodes) {
     if (i < layout.cols && j === layout.rows) b.pad(x + pitch / 2, .007, bounds.z1 + 4, 12.5, .18, "#625e57");
     if (j < layout.rows && (i === 0 || i === layout.cols)) {
@@ -89,7 +93,8 @@ export function streets(b: Batch, layout: CityLayout) {
     b.area = district(turf.id);
     if (isGang(turf.id)) {
       const { primary, neon } = GANG_BASE[turf.id].palette;
-      b.face(x, 0, z, 59, 59, asphalt, 1, -Math.PI / 2, 0, Effect.None, "shops", mix("#29344a", primary, .088));
+      const tint = pavement[turf.id] ?? primary;
+      b.face(x, 0, z, 59, 59, asphalt, 1, -Math.PI / 2, 0, Effect.None, "shops", mix("#29344a", tint, .094));
       border(b, turf, neon);
     } else {
       if (turf.id === "plaza") b.pad(x, 0, z, 59, 59, "#3c2743");

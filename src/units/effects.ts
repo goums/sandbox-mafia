@@ -236,8 +236,8 @@ export function createEffects(scene: Scene, capacity: number) {
     }
     if (lights) {
       const tip = l * 0.48 + 4;
-      add.put(Mark.Head, x + s * tip, .17, z + c * tip, h, 6.8, 8.5, lamp, .67 * fade);
-      add.put(Mark.Flare, x + s*l*.43, deck + .36, z + c*l*.43, 0, 2.33, 1.63, white, 1.82 * fade);
+      add.put(Mark.Head, x + s * tip, .17, z + c * tip, h, 6.8, 8.5, lamp, .36 * fade);
+      add.put(Mark.Flare, x + s*l*.43, deck + .36, z + c*l*.43, 0, 2.33, 1.63, white, 1.1 * fade);
       for (let side = -1; side <= 1; side += 2) {
         const a = w * .46 * side;
         add.put(Mark.Flare, x + a*c + s*l*.156, deck + .38, z - a*s + c*l*.156, 0, 2.12, 2.12, side === 1 ? tail : mint, 1.68 * fade);
@@ -323,8 +323,8 @@ export function createEffects(scene: Scene, capacity: number) {
         const scooter = d.tier === 0, front = length / 2 - 0.26;
         const beam = scooter ? 4.3 : 6.4, spread = scooter ? 0 : (width / 2 - 0.38) / 2.5;
         const tip = front + beam / 2, rear = front + 1.3;
-        const headlights = d.action === "skirmish" ? .24 : .62 - .16 * far;
-        add.put(Mark.Glow, x, ground, z, h, width * 2.6, length * 1.68, tint, fade * (.43 + .12 * far));
+        const headlights = d.action === "skirmish" ? .24 : .42 - .12 * far;
+        add.put(Mark.Glow, x, ground, z, h, width * 2.6, length * 1.68, tint, fade * (.3 + .1 * far));
         add.put(Mark.Head, x + s * tip, ground, z + c * tip, h, scooter ? 3.4 : 5, beam, lamp, fade * headlights, spread);
         add.put(Mark.Tail, x - s * rear, ground, z - c * rear, h + Math.PI, 4, 2.6, tail, fade * (.72 - .16 * far), spread * 1.25);
         const y = scooter ? 1.2 : d.tier === 5 ? 1.1 : 0.83;

@@ -167,8 +167,11 @@ function gate(show: boolean) {
   const el = $("gate");
   el.hidden = !show;
   if (!show) return;
-  el.innerHTML = `<b>Demo with fake gangs.</b> To see real sandboxes, add an anonymous activity feed in SETTINGS, or run a feed producer on your machine (keys stay there):<code>${PRODUCER_ONE_LINER}</code><button>Copy</button><a href="https://github.com/goums/sandbox-mafia#feeds-your-own-sandboxes" target="_blank" rel="noopener">How feeds work</a>`;
-  el.querySelector("button")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(PRODUCER_ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
+  el.className = "";
+  el.innerHTML = `<b>Demo with fake gangs</b><button class="more">Real sandboxes?</button><button class="x" aria-label="Dismiss">×</button><div class="how">Add an anonymous activity feed in SETTINGS, or run a feed producer on your machine (keys stay there):<code>${PRODUCER_ONE_LINER}</code><button class="copy">Copy</button><a href="https://github.com/goums/sandbox-mafia#feeds-your-own-sandboxes" target="_blank" rel="noopener">How feeds work</a></div>`;
+  el.querySelector(".more")!.addEventListener("click", () => el.classList.toggle("open"));
+  el.querySelector(".x")!.addEventListener("click", () => { el.hidden = true; });
+  el.querySelector(".copy")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(PRODUCER_ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
 }
 
 function receive(feeds: FeedStatus[]) {

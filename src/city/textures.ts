@@ -68,7 +68,7 @@ export class Sheet {
       c.font = `${store ? "italic " : ""}900 ${club ? 86 : 82}px Arial, sans-serif`;
       const label = style === "project" ? text : text.toUpperCase();
       const cx = overflow > 0 ? 204 : 256;
-      c.fillStyle = club || store ? "#fff4df" : "#e9f8ff";
+      c.fillStyle = style === "project" ? "#bbcad8" : store || club ? "#fff4df" : "#e9f8ff";
       c.fillText(label, cx, 68, cx * 2 - 48);
       if (overflow > 0) {
         c.shadowBlur = 0; c.fillStyle = "#ff912a"; c.fillRect(405, 26, 89, 76);
@@ -82,10 +82,14 @@ export class Sheet {
     return this.tile(key, c => {
       for (const compact of [true, false]) {
         c.fillStyle = "#0d1423"; c.beginPath(); c.roundRect(6, 6, 500, 116, 18); c.fill();
-        c.strokeStyle = neon; c.lineWidth = 5; c.stroke();
+        c.fillStyle = neon + "40"; c.fill();
+        c.strokeStyle = neon; c.lineWidth = 6; c.stroke();
         c.textAlign = "center"; c.textBaseline = "middle";
-        c.fillStyle = "#fff"; c.font = compact ? "900 81px Arial, sans-serif" : "900 80px Arial, sans-serif";
-        c.fillText(provider, 318, compact ? 68 : 49, 335);
+        c.font = compact ? "900 85px Arial, sans-serif" : "900 80px Arial, sans-serif";
+        for (const color of ["#fff", neon + "60"]) {
+          c.fillStyle = color;
+          c.fillText(provider, 320, compact ? 68 : 49, 322);
+        }
         if (!compact) {
           c.fillStyle = neon; c.font = "bold 25px Arial, sans-serif";
           c.fillText("THE " + name.toUpperCase(), 318, 100, 333);

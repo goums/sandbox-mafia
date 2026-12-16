@@ -41,6 +41,8 @@ const compositeShader = `
   void main() {
     vec3 c = texture2D(image, vUv).rgb;
     c += bloomStrength * texture2D(bloom, vUv).rgb;
+    vec2 edge = abs(2. * vUv - 1.);
+    c *= 1. - .16 * smoothstep(.75, 1.82, dot(edge, edge));
     gl_FragColor = vec4(c, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -86,7 +88,7 @@ export function createPost(renderer: WebGLRenderer) {
       image.samples = samples;
       image.setSize(width, height);
       steps = level < 2 ? 3 : 2;
-      grade.bloomStrength.value = .15 / steps;
+      grade.bloomStrength.value = .12 / steps;
       let divisor = Math.max(2, level + 1);
       for (let i = 0; i < pyramid.length; i++) {
         pyramid[i].setSize(Math.max(1, Math.round(width / divisor)), Math.max(1, Math.round(height / divisor)));

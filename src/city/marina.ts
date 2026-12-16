@@ -26,8 +26,8 @@ function lighthouse(b: Batch, x: number, y: number, z: number) {
   }
   b.solid("cone", x, y + 14.29, z, 4.08, 1.72, 4.08, red);
   b.solid("gem", x, y + 15.36, z, .5, .5, .5, red, 4, Effect.Beacon);
-  b.face(x, y + 12.18, z, 2, 2, undefined, 1.4, 0, 0, Effect.Lighthouse, "beam", amber);
-  b.face(x, y + 12.18, z, 8, 8, undefined, .72, -.82, 0, Effect.None, "glow", amber);
+  b.face(x, y + 12.18, z, 2, 2, undefined, 1, 0, 0, Effect.Lighthouse, "beam", amber);
+  b.face(x, y + 12.18, z, 8, 8, undefined, .44, -.82, 0, Effect.None, "glow", amber);
 }
 
 /** The Boat headquarters doubles as harbour control. */
@@ -62,12 +62,12 @@ function crane(b: Batch, x: number, z: number, dir: number) {
 }
 
 function finger(b: Batch, x: number, z: number) {
-  b.box(x, .12, z, 1.46, .45, 8.64, "#57404a");
-  for (let j = -4; j <= 4; j++) b.box(x, .38, z + j * .96, 1.49, .094, .9, "#786055");
+  b.box(x, .12, z, 1.46, .45, 8.64, "#373e53");
+  for (let j = -4; j <= 4; j++) b.box(x, .38, z + j * .96, 1.49, .094, .9, "#515361");
   for (const s of [-1, 1]) {
     b.box(x + .68 * s, .44, z, .084, .092, 8.57, "#8793ae");
     b.box(x, .56, z + 4.11 * s, .48, 1.29, .46, tar);
-    b.box(x, 1.25, z + 4.11 * s, .43, .113, .49, amber, .81);
+    b.box(x, 1.25, z + 4.11 * s, .43, .113, .49, amber, .33);
     b.box(x + s * .7, .34, z - .51, .11, .36, 3.6, "#724135");
     b.box(x + s * .7, .52, z - .51, .11, .05, 3.6, amber, .39);
   }
@@ -107,13 +107,14 @@ export function marina(b: Batch, layout: CityLayout) {
     for (let col = 0; col < cols; col++) {
       const berth = harbor.berth(row * cols + col);
       if (col < cols - 1) finger(b, berth.x + 5.5, berth.z);
+      if ((row + col) % 2) continue;
       const cx = berth.x + (col < cols - 1 ? 5.47 : -5.47), cz = berth.z + (col === cols - 1 ? 2.88 : -2.85);
       b.box(cx, 1.12, cz, .14, 1.8, .14, steel);
-      b.box(cx, 2.1, cz, .47, .35, .47, ice, 1.68);
+      b.box(cx, 2.1, cz, .47, .35, .47, ice, 1.18);
       b.box(cx, 2.35, cz, .65, .15, .65, tar);
-      b.face(cx, 2.07, cz, 2.38, 2.25, undefined, .58, -.96, 0, Effect.None, "glow", ice);
-      b.pool(cx, .09, cz, 5.83, 7.45, ice, .25);
-      b.pool(cx + .71, .08, cz + 1.63, 2.85, 8.33, ice, .34, "wet");
+      b.face(cx, 2.07, cz, 2.38, 2.25, undefined, .29, -.96, 0, Effect.None, "glow", ice);
+      b.pool(cx, .09, cz, 5.83, 7.45, ice, .14);
+      b.pool(cx + .71, .08, cz + 1.63, 2.85, 8.33, ice, .15, "wet");
     }
     for (const s of [-1, 1]) beacon(b, x + s * 54.44, harbor.berth(row * cols).z - 6.23, s < 0 ? red : "#42fdb5");
   }

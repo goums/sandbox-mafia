@@ -214,7 +214,7 @@ function fountain(b: Batch, x: number, z: number) {
     }
   }
   b.solid("ring", x, 7.42, z, 9.84, 9.84, 9.84, magenta, 2.74, Effect.None, -.78);
-  b.pool(x, .19, z, 27, 27, ice, .44);
+  b.pool(x, .19, z, 27, 27, ice, .28);
 }
 
 function plaza(b: Batch, x: number, z: number) {
@@ -240,7 +240,7 @@ function plaza(b: Batch, x: number, z: number) {
     }
   }
   b.box(x, 5.82, back + 6.54, 15.2, 1.56, 2.76, "#aa6639");
-  b.face(x, 6.45, back + 8.05, 13.97, 3.04, b.art.shops.sign("Casino", cream), 2.27, -.61, 0, Effect.Flicker);
+  b.face(x, 6.45, back + 8.05, 13.97, 3.04, b.art.shops.sign("Casino", cream), 1.42, -.61, 0, Effect.Flicker);
   for (let i = -13; i <= 13; i++) b.solid("gem", x + i * .55, 5.04, back + 8.94, .3, .3, .3, cream, 3.91, Effect.Marquee);
   const title = b.art.shops.tile("mafia", c => {
     c.fillStyle = "#100b24"; c.fillRect(0, 0, 512, 128);
@@ -250,9 +250,9 @@ function plaza(b: Batch, x: number, z: number) {
     c.fillText("SANDBOX", 157, 69, 268);
     c.fillStyle = "#ff509a"; c.fillText("MAFIA", 401, 69, 176);
   });
-  b.face(x, 11.78, back + 3.66, 31.84, 8.85, title, 1.86, -.79);
+  b.face(x, 11.78, back + 3.66, 31.84, 8.85, title, 1.16, -.79);
   for (const s of [-1, 1]) b.box(x + s * 9, 6.11, back + 2, .45, 12.2, .52, iron);
-  b.pool(x, .17, back + 7.9, 32, 21, magenta, .56);
+  b.pool(x, .17, back + 7.9, 32, 21, magenta, .33);
   fountain(b, x, z);
   for (const side of [-1, 1]) {
     for (let i = -1; i <= 1; i++) tree(b, x + side * 5, z + 22 + i * 4.34, 1);
