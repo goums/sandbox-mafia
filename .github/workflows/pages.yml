@@ -1,4 +1,4 @@
-name: Port Vesper
+name: Sandbox Mafia · Vibe City
 on:
   push:
     branches: [main]
