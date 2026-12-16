@@ -1,33 +1,23 @@
-# Provider marks
+# Family marks
 
-Checked **2026-12-16** for all 15 providers. The URLs below identify the original artwork, not a licence to redistribute it. The classification reflects what we found on the linked page: **allowed** for specified uses, **restricted** where there is an express limitation on marks, and **unclear** where no affirmative logo-use terms were found. For unclear entries the quotation is context, not permission.
+The game requests marks directly from the providers or their website’s own asset CDN, as image elements with no referrer. No provider logo files are distributed in this repository. A short initial is the image fallback. Each family’s primary color is taken from the mark, brand guide or product UI; brightened tints keep signs legible against the night map.
 
-| Provider | Official image sources | Loading | Terms or brand guidance · classification · conditions |
+| Provider | Primary | Logo source | Color reference |
 | --- | --- | --- | --- |
-| Boat | [Ocean mark](https://boat.dev/brand/logomark-ocean.svg) | Runtime: direct / local proxy | [Terms](https://boat.dev/terms) · **unclear**. “You must promptly respond to abuse, security, copyright, law enforcement, or takedown notices relating to your hosted content or services.” No express grant for the mark found. |
-| Munito | [Cube icon](https://munito.ai/favicon.svg), [versioned icon](https://munito.ai/favicon.svg?v=20261008-lime) | Runtime: direct / local proxy | [Brand kit](https://docs.munito.ai/brand) · **allowed** for reference. “Use these files to refer to Munito AI, to its products, or to a partnership with Munito AI.” Keep clear space, proportions and colours; no implied endorsement. We use the standalone icon, not a boxed wordmark. No vendoring. |
-| briq | [Icon](https://briq.cloud/icon.svg) | Runtime: direct / local proxy | [Terms](https://briq.cloud/legal/terms) · **unclear**. “You are responsible for having the right to run your images, and for what your briqs process or serve.” This concerns workloads, not a logo licence. |
-| InstaBox | [Docs icon](https://instabox.sh/docs/favicon.svg), [build-specific site icon](https://instabox.sh/assets/fd000201231a1dba/favicon.svg) | Runtime: direct / local proxy | [Terms §6(a)](https://instabox.sh/terms#ip) · **unclear**. “Nothing in this Agreement grants Customer any right in the InstaBox IP other than the limited access right in Section 2(a).” No separate logo grant found. |
-| Luxor | [Icon](https://luxor.ai/icon.svg) | Runtime: direct / local proxy | [Terms](https://luxor.ai/docs/terms-of-service) · **unclear**. “All rights not expressly granted are reserved by Luxor Agent Cloud.” No separate logo grant found. |
-| Agent37 | [App icon](https://www.agent37.com/192.png) | Runtime: direct / local proxy | [Terms §11](https://www.agent37.com/terms) · **unclear**. “The Service itself, including our software, APIs, templates we publish, and branding, belongs to Agent 37 and its licensors.” Permission to identify customers is not reciprocal. |
-| run.cloud | [Mark](https://run.cloud/run-cloud-logo.svg) | Runtime: direct / local proxy | [Terms](https://run.cloud/terms) · **unclear**. Prohibited conduct includes “break the law or infringe anyone's rights, including intellectual property rights”. No separate logo grant found. |
-| Lizard | [Site icon](https://lizard.build/favicon.ico) | Runtime: direct / local proxy | [Terms §2](https://lizard.build/terms) · **restricted**. “The Content and Marks are provided in or through the Services "AS IS" for your internal business purpose only.” No public redistribution permission identified. |
-| Celesto | [Site’s official image CDN](https://ik.imagekit.io/gradsflow/celestoai/logo/celesto-logo_KDV0f6bxO.svg), [site icon](https://celesto.ai/favicon.ico) | Runtime: direct / local proxy | [Terms §6](https://celesto.ai/legal/terms) · **unclear**. “We retain all rights, title, and interest in and to the services and underlying technology.” No separate logo grant found. |
-| Superserve | [Icon](https://www.superserve.ai/favicon.svg), [full logo](https://www.superserve.ai/assets/logo.svg) | Runtime: direct / local proxy | [Terms §1](https://www.superserve.ai/terms-of-service/) · **restricted**. “you shall not frame or utilize framing techniques to enclose any trademark, logo, or other parts of the Services”. No licence to redistribute the logo identified. |
-| Orble | [Box mascot](https://orble.tech/logo.svg) | Vendored: [`public/logos/orble.svg`](public/logos/orble.svg) | [Brand page](https://orble.tech/brand) · **allowed** for reference. “Use the files as we provide them. You may make them larger or smaller, but don't change their shapes or colors.” Pocket Model, Inc. owns the name and logo. Do not imply sponsorship, use as our own branding, or continue use if asked to stop. |
-| Depot | [Site icon](https://depot.dev/favicon-light/favicon.svg) | Runtime: direct / local proxy | [Brand assets](https://depot.dev/about/brand-assets) · **unclear**. “In writing, “Depot” is always spelled with a capital “D”, except when referring to the depot CLI.” Co-branding has separate spacing rules; this is not a co-branding. |
-| Styne | [Icon](https://styne.ai/icon.svg), [versioned icon](https://styne.ai/icon.svg?icon.0-3-tzxrl6i6.svg) | Runtime: direct / local proxy | [Terms §1](https://styne.ai/terms) · **unclear**. “The Service is for business and professional use.” Dataset licences do not establish permission to reuse the logo. |
-| Avrea | [Capybara](https://avrea.com/favicon.svg), [touch icon](https://avrea.com/apple-touch-icon.png), [site icon](https://avrea.com/favicon.ico) | Runtime: direct DOM / local proxy; light plate | [Terms §19.13](https://avrea.com/terms) · **unclear**. “The Parties grant each other the right to identify the Customer as a user of the Service in marketing materials.” This consent is revocable and does not establish a third-party logo licence. |
-| Archil | [Icon](https://archil.com/icon.svg), [versioned icon](https://archil.com/icon.svg?icon.25kgqruito4pb.svg) | Runtime: direct DOM and WebGL / local proxy; dark plate | [Terms](https://archil.com/legal/terms) incorporating [Common Paper v2.1, Logo Rights](https://commonpaper.com/standards/cloud-service-agreement/2.1/) · **unclear**. “Provider may identify Customer and use Customer’s name and logo in marketing to identify Customer as a user of Provider’s products and services.” This grant is not reciprocal. |
-
-## Policy
-
-Only Orble’s unmodified file is shipped. Other marks are fetched from the listed provider sites or their official asset hosts when the app runs. The hosted demo loads them directly; the local server can fetch them through its same-origin `/logo/<id>` endpoint. CORS determines whether a browser can read pixels, not whether anyone has granted trademark rights. Runtime loading is not a substitute for permission.
-
-Try the stable URL before a versioned one. With `Origin: https://goums.github.io`, Avrea’s transparent amber capybara has no `Access-Control-Allow-Origin` header, so hosted 3D surfaces use the initial. Both Archil URLs return the same white-on-charcoal SVG with `Access-Control-Allow-Origin: *`.
-
-The names and marks identify providers, not partners or sponsors. Scale uniformly on a neutral background; do not recolour, crop, stretch, or redraw a mark. If the image is unavailable, or cannot safely be used in a WebGL texture, show a plain text initial in the provider’s colour instead. The initial is not a logo.
+| Boat | `#263FA9` | [Ocean logomark](https://boat.dev/brand/logomark-ocean.svg) | [Boat](https://boat.dev/) |
+| Munito | `#702CF6` | [Pixel cube](https://munito.ai/favicon.ico) | [Brand guide](https://docs.munito.ai/brand) |
+| briq | `#F06A3C` | [Icon](https://briq.cloud/icon.svg) | [briq](https://briq.cloud/) |
+| InstaBox | `#3ECF8E` | [Favicon](https://instabox.sh/assets/fd000201231a1dba/favicon.svg) | [Product indicators](https://instabox.sh/) |
+| Luxor | `#FFC547` | [Icon](https://luxor.ai/icon.svg) | [Luxor](https://luxor.ai/) |
+| Agent37 | `#819B68` | [App icon](https://www.agent37.com/192.png) | [Running indicators](https://www.agent37.com/) |
+| run.cloud | `#6EE7F9` | [Logo](https://run.cloud/run-cloud-logo.svg) | [Product accent](https://run.cloud/) |
+| Lizard | `#10B981` | [Favicon](https://lizard.build/favicon.ico) | [Lizard](https://lizard.build/) |
+| Celesto | `#F04C24` | [Site logo on ImageKit](https://ik.imagekit.io/gradsflow/celestoai/logo/celesto-logo_KDV0f6bxO.svg) | [Celesto](https://celesto.ai/) |
+| Superserve | `#B2FAB4` | [Favicon](https://www.superserve.ai/favicon.svg) | [Superserve](https://www.superserve.ai/) |
+| Orble | `#5B3FD9` | [Box mark](https://orble.tech/logo.svg) | [Product accent](https://orble.tech/) |
+| Depot | `#00AAFF` | [Light-background mark](https://depot.dev/favicon-light/favicon.svg) | [Brand guide](https://depot.dev/about/brand-assets) |
+| Styne | `#D9A07A` | [Icon](https://styne.ai/icon.svg?icon.0-3-tzxrlv6i6.svg) | [Apricot accent](https://styne.ai/) |
+| Avrea | `#D88D26` | [Favicon](https://avrea.com/favicon.svg) | [Avrea](https://avrea.com/) |
+| Archil | `#CA5551` | [Icon](https://archil.com/icon.svg) | [Accent](https://archil.com/) |
 
 Not affiliated with any provider; logos are trademarks of their owners.
-
-If you are a rights holder and want a logo removed or changed, open an issue.

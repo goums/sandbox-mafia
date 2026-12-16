@@ -1,0 +1,405 @@
+import { families } from './families.js'
+import { ink, cream, mix, Pen, paper } from './ink.js'
+import { district, height, sea, islandRoads, ordered, center } from './town.js'
+import { vehicle, marker } from './vehicles.js'
+import { clamp, drawFight } from './action.js'
+import { mark } from './logos.js'
+
+const get = (id) => document.getElementById(id)
+const map = get('mini')
+const land = get('land'),
+  traffic = get('traffic'),
+  tags = get('labels')
+const miniScale = 0.064
+const bright = (f) => mix(f.color, '#ffffff', 0.3)
+const cache = new Map()
+const layers = Array.from({ length: 8 }, () => [])
+const water = paper(4200, 2600, 0.65, sea)
+const streetscape = paper(3000, 2200, 1, islandRoads)
+const cam = { x: 0, y: 0, z: 1 }
+let w,
+  h,
+  dpr,
+  low = false,
+  dirty = true,
+  goal,
+  tracked,
+  hover,
+  slow = 0
+const screen = (x, y) => [(x - cam.x) * cam.z + w / 2, (y - cam.y) * cam.z + h / 2]
+const coord = (x, y) => [(x - w / 2) / cam.z + cam.x, (y - h / 2) / cam.z + cam.y]
+const fitZoom = () => Math.min(w / 3040, h / 1790)
+const zoom = (z) => clamp(z, fitZoom() * 0.93, 2.55)
+export const home = () => move(0, -38, clamp(Math.min((w - 150) / 1360, h / 830), 0.68, 1.45))
+export const fit = () => move(...center, fitZoom())
+function move(x, y, z) {
+  tracked = null
+  goal = { x, y, z: zoom(z) }
+}
+function bind(c) {
+  c.setTransform(dpr, 0, 0, dpr, 0, 0)
+  c.clearRect(0, 0, w, h)
+  c.translate(w / 2 - cam.x * cam.z, h / 2 - cam.y * cam.z)
+  c.scale(cam.z, cam.z)
+  c.lineJoin = c.lineCap = 'round'
+}
+function resize() {
+  w = innerWidth
+  h = innerHeight
+  dpr = Math.min(devicePixelRatio, low ? 1 : 2)
+  for (const c of [land, traffic]) {
+    c.width = w * dpr
+    c.height = h * dpr
+  }
+  cam.z = zoom(cam.z)
+  dirty = true
+}
+function focus(x, y, z, panel = true) {
+  const small = w <= 620
+  move(x + (panel && !small ? 163 / z : 0), y + (panel && small ? (h * 0.21) / z : 0), z)
+}
+export function locate(f) {
+  focus(f.x, f.y + (f.id === 'boat' ? 57 : -30), Math.min(1.95, Math.max(0.94, (w - 300) / 640), h / 505))
+}
+export function follow(key, streets) {
+  const car = streets.cars.get(key)
+  if (!car) return
+  focus(car.x, car.y, Math.max(1.48, cam.z))
+  tracked = key
+}
+export function showFight(e) {
+  focus((e.x + e.foe.x) / 2, (e.y + e.foe.y) / 2, Math.min(2, w / 325), false)
+}
+export function release() {
+  tracked = null
+}
+export function visible(point) {
+  const [x, y] = screen(point.x, point.y)
+  return x > 100 && x < w - 100 && y > 135 && y < h - 100
+}
+function zoomAt(z, x = w / 2, y = h / 2) {
+  const [u, v] = coord(x, y)
+  z = zoom(z)
+  move(u - (x - w / 2) / z, v - (y - h / 2) / z, z)
+}
+function mini(world) {
+  const c = map.getContext('2d'),
+    p = new Pen(c)
+  c.setTransform(2, 0, 0, 2, 190, 99 - center[1] * miniScale * 2)
+  c.clearRect(-100, -90, 200, 175)
+  for (const f of families) {
+    const x = f.x * miniScale,
+      y = f.y * miniScale
+    const s = world.stats.get(f)
+    const col = s.running ? bright(f) : mix('#39495f', f.color, 0.4)
+    p.path(
+      [
+        [x - 21, y],
+        [x, y - 10.8],
+        [x + 21, y],
+        [x, y + 10.8],
+      ],
+      col,
+      ink,
+      0.7,
+    )
+    p.disc(x, y, s.running ? 2.6 : 1.5, s.running ? cream : '#151e35', undefined, ink, 0.8)
+  }
+  c.strokeStyle = '#fff1c6'
+  c.lineWidth = 1
+  c.strokeRect(
+    (cam.x - w / 2 / cam.z) * miniScale,
+    (cam.y - h / 2 / cam.z) * miniScale,
+    (w / cam.z) * miniScale,
+    (h / cam.z) * miniScale,
+  )
+}
+export function sync(world) {
+  let total = 0,
+    cpu = 0
+  for (const f of families) {
+    const s = world.stats.get(f),
+      tag = get(f.id)
+    total += s.running
+    cpu += s.cpu
+    tag.lastChild.textContent = s.running
+    tag.title = `${f.place} · ${s.running} running · ${s.status}`
+    tag.classList.toggle('idle', !s.running)
+  }
+  get('totals').innerHTML = `<b>${total}</b> running &nbsp;·&nbsp; <b>${cpu}</b> vCPU`
+  dirty = true
+}
+function paint(world) {
+  const c = land.getContext('2d')
+  bind(c)
+  c.fillStyle = '#12324b'
+  c.fillRect(-9000, -6000, 18000, 12000)
+  c.drawImage(water, -2100, -1300, 4200, 2600)
+  if (goal) c.drawImage(streetscape, -1500, -1100, 3000, 2200)
+  else islandRoads(new Pen(c))
+  tags.className = cam.z < 0.39 ? 'wide tiny' : cam.z < 0.76 ? 'wide' : ''
+  for (const layer of layers) layer.length = 0
+  for (const f of ordered) {
+    const [x, y] = screen(f.x, f.y),
+      tag = get(f.id)
+    const visible = x > -340 * cam.z && y > -220 * cam.z && x < w + 340 * cam.z && y < h + 270 * cam.z
+    tag.hidden = !visible || x < 22 || x > w - 22
+    if (!visible) {
+      cache.delete(f)
+      continue
+    }
+    const count = world.stats.get(f).running,
+      scale = cam.z * dpr > 1.65 ? 2.45 : 1.5
+    const tile = cache.get(f)
+    if (!tile || tile.count !== count || tile.scale < scale) {
+      cache.set(f, { count, scale, canvas: paper(580, 520, scale, (p) => district(p, f, count)) })
+    }
+    const item = cache.get(f),
+      res = cam.z * dpr
+    const left = Math.round(x * dpr - 290 * res),
+      top = Math.round(y * dpr - 260 * res)
+    const prescale = !goal && res <= 2.6
+    if (prescale && item.res !== res) {
+      const layer = document.createElement('canvas')
+      layer.width = Math.round(580 * res)
+      layer.height = Math.round(520 * res)
+      const ctx = layer.getContext('2d')
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(item.canvas, 0, 0, layer.width, layer.height)
+      item.layer = layer
+      item.res = res
+    }
+    if (prescale) {
+      const split = Math.round(300 * res)
+      const bottom = item.layer.height - split
+      c.save()
+      c.resetTransform()
+      c.drawImage(item.layer, 0, split, item.layer.width, bottom, left, top + split, item.layer.width, bottom)
+      c.restore()
+      layers[f.i + f.j].push({ layer: item.layer, left, top, split })
+    } else layers[f.i + f.j].push({ f, canvas: item.canvas })
+    const hq = height(f, count) + (['munito', 'luxor', 'instabox', 'orble', 'boat'].includes(f.id) ? 55 : 45)
+    if (y - hq * cam.z < 38) tag.hidden = true
+    tag.style.transform = `translate(${Math.round(x)}px,${Math.round(y - hq * cam.z)}px)`
+  }
+  mini(world)
+}
+
+export function render(world, streets, t, dt, selected) {
+  if (tracked) {
+    const car = streets.cars.get(tracked)
+    if (!car) tracked = null
+    else if (goal) {
+      goal.x = car.x + (w <= 620 ? 0 : 163 / goal.z)
+      goal.y = car.y + (w <= 620 ? (h * 0.21) / goal.z : 0)
+    }
+  }
+  if (goal) {
+    for (const k of ['x', 'y', 'z']) cam[k] += (goal[k] - cam[k]) * (1 - Math.exp(-dt * 9))
+    dirty = true
+    if (Math.hypot(cam.x - goal.x, cam.y - goal.y) < 0.25 && Math.abs(cam.z - goal.z) < 0.001) {
+      Object.assign(cam, goal)
+      goal = null
+      tracked = null
+    }
+  }
+  if (dirty) {
+    paint(world)
+    dirty = false
+  }
+  const c = traffic.getContext('2d'),
+    p = new Pen(c)
+  bind(c)
+  const cheap = low || cam.z < 0.65
+  const flashing = new Map(streets.fights.filter((e) => e.key).map((e) => [e.key, e]))
+  const lanes = Array.from({ length: 8 }, () => [])
+  for (const car of streets.cars.values()) {
+    const { family: f, x, y, dir } = car
+    if (Math.abs(x - cam.x) > w / 2 / cam.z + 80 || Math.abs(y - cam.y) > h / 2 / cam.z + 80) continue
+    let level = f.i + f.j + (dir === 1 || dir === 2 || f.id === 'boat' ? 1 : 0)
+    if (car.key === selected || flashing.has(car.key)) level = 7
+    lanes[level].push(car)
+  }
+  for (let n = 0; n < lanes.length; n++) {
+    for (const car of lanes[n]) {
+      const { key, x, y, dir, size } = car
+      const active = selected === key,
+        over = hover === key
+      const obscured =
+        !active &&
+        streets.fights.some(
+          (e) => e.key !== key && Math.hypot(x - (e.x + e.foe.x) / 2, y - (e.y + e.foe.y) / 2) < 109,
+        )
+      if (obscured) c.globalAlpha = 0.25
+      const e = flashing.get(key)
+      const state = e && t - e.start < 3.08 ? 'running' : car.state
+      if (active || over) {
+        p.disc(x, y, 32 * size, '#ffdd643d', 16 * size, cream, 2.4 / cam.z)
+        p.glow(x, y, 46 * size, '#fabb33', 0.38, 0.6)
+      }
+      vehicle(p, car, x, y, dir, size, state, cheap)
+      if (cam.z > 0.54 || active || state !== 'running')
+        marker(
+          p,
+          x,
+          y - 31 * size,
+          state,
+          car.family.color,
+          t,
+          clamp(1 / cam.z, 0.84, 1.15) * Math.min(size, 1),
+        )
+      if (obscured) c.globalAlpha = 1
+    }
+    for (const { layer, left, top, split, f, canvas } of layers[n]) {
+      if (canvas) c.drawImage(canvas, f.x - 290, f.y - 260, 580, 520)
+      else {
+        c.save()
+        c.resetTransform()
+        c.drawImage(layer, 0, 0, layer.width, split, left, top, layer.width, split)
+        c.restore()
+      }
+    }
+  }
+  if (!cheap) {
+    const boat = families[0]
+    const x = boat.x - 88,
+      y = boat.y - 137
+    c.save()
+    c.translate(x, y)
+    c.rotate(0.87 + 0.52 * Math.sin(t * 0.37))
+    c.scale(1, 0.29)
+    const g = c.createLinearGradient(0, 0, 400, 0)
+    g.addColorStop(0, '#fff4ba80')
+    g.addColorStop(1, '#ffef9800')
+    p.poly(g, [0, 0], [400, -140], [400, 140])
+    c.restore()
+  }
+  for (const event of streets.fights) drawFight(p, event, t)
+  if (!low && t > 3 && !goal) {
+    slow = Math.max(0, slow + (dt > 0.031 ? 1 : -1))
+    if (slow > 24) {
+      low = true
+      resize()
+    }
+  }
+}
+
+export function setup(streets, openUnit, openFamily, close) {
+  resize()
+  home()
+  Object.assign(cam, goal)
+  for (const f of families) {
+    const el = document.createElement('button')
+    el.id = f.id
+    el.className = 'tag'
+    el.style.setProperty('--color', bright(f))
+    const tone = parseInt(f.color.slice(1), 16)
+    el.innerHTML = `${mark(f)}<span>${f.name}</span><b style="color:${(tone >> 16) * 0.3 + ((tone >> 8) & 255) * 0.6 + (tone & 255) * 0.1 > 105 ? ink : '#fff'}"></b>`
+    el.onclick = () => openFamily(f)
+    tags.append(el)
+  }
+  function hit(x, y) {
+    const [u, v] = coord(x, y)
+    let closest,
+      dist = Infinity
+    for (const car of streets.cars.values()) {
+      const d = Math.hypot(car.x - u, (car.y - car.size * 9 - v) * 1.24)
+      if (d < dist && d < Math.max(15 / cam.z, 24 * car.size)) {
+        dist = d
+        closest = car
+      }
+    }
+    return closest
+  }
+  const pointers = new Map()
+  let drag, span
+  function distance() {
+    const [a, b] = pointers.values()
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+  traffic.onpointerdown = (e) => {
+    traffic.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, e)
+    drag = { x: e.x, y: e.y, moved: pointers.size > 1 }
+    if (pointers.size === 2) span = distance()
+    traffic.style.cursor = 'grabbing'
+  }
+  traffic.onpointermove = (e) => {
+    const old = pointers.get(e.pointerId)
+    if (old) {
+      pointers.set(e.pointerId, e)
+      if (pointers.size === 2) {
+        const d = distance()
+        cam.z = zoom((cam.z * d) / Math.max(span, 1))
+        span = d
+        drag.moved = true
+      } else if (Math.hypot(e.x - drag.x, e.y - drag.y) > 4) drag.moved = true
+      if (drag.moved) {
+        goal = tracked = null
+        cam.x = clamp(cam.x + (old.x - e.x) / cam.z, -1220, 1220)
+        cam.y = clamp(cam.y + (old.y - e.y) / cam.z, -740, 520)
+        dirty = true
+      }
+    } else {
+      hover = hit(e.x, e.y)?.key
+      traffic.style.cursor = hover ? 'pointer' : 'grab'
+    }
+  }
+  traffic.onpointerleave = () => {
+    hover = null
+  }
+  traffic.onpointerup = (e) => {
+    pointers.delete(e.pointerId)
+    traffic.style.cursor = 'grab'
+    if (drag && !drag.moved) {
+      const unit = hit(e.x, e.y)
+      if (unit) openUnit(unit)
+      else {
+        const [u, v] = coord(e.x, e.y)
+        const f = families.find((f) => Math.abs(f.x - u) + Math.abs(f.y - 45 - v) * 1.6 < 133)
+        if (f) openFamily(f)
+        else close()
+      }
+    }
+  }
+  traffic.onpointercancel = (e) => pointers.delete(e.pointerId)
+  const wheel = (e) => {
+    e.preventDefault()
+    zoomAt(cam.z * Math.exp(-clamp(e.deltaY, -160, 160) * 0.0018), e.clientX, e.clientY)
+  }
+  get('world').addEventListener('wheel', wheel, { passive: false })
+  get('plus').onclick = () => zoomAt((goal?.z || cam.z) * 1.32)
+  get('minus').onclick = () => zoomAt((goal?.z || cam.z) / 1.32)
+  get('fit').onclick = () => {
+    close()
+    fit()
+  }
+  get('brand').onclick = () => {
+    close()
+    home()
+  }
+  get('radar').onclick = (e) => {
+    close()
+    if (e.target !== map) return fit()
+    const box = map.getBoundingClientRect()
+    move(
+      ((e.clientX - box.left - box.width / 2) * 190) / box.width / miniScale,
+      ((e.clientY - box.top - box.height / 2) * 99) / box.height / miniScale + center[1],
+      Math.max(0.98, cam.z),
+    )
+  }
+  window.addEventListener('resize', resize)
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close()
+    if (e.key === ' ' && e.target === document.body) get('fit').click()
+    if (['=', '+'].includes(e.key)) get('plus').click()
+    if (e.key === '-') get('minus').click()
+    const d = 140 / cam.z
+    if (e.key.startsWith('Arrow') && !e.target.closest('aside'))
+      move(
+        clamp(cam.x + (e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0), -1200, 1200),
+        clamp(cam.y + (e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0), -730, 500),
+        cam.z,
+      )
+  })
+}

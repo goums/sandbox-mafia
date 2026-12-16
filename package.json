@@ -1,39 +1,14 @@
 {
   "name": "sandbox-mafia",
-  "version": "0.1.0",
-  "private": false,
+  "version": "2.0.0",
   "type": "module",
-  "description": "Sandbox Mafia: every sandbox you run, as a night-city crime game. A sibling of Simbox.",
+  "private": true,
+  "bin": { "sandbox-mafia": "./serve.js" },
+  "files": ["city", "serve.js", "LOGOS.md"],
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build && npm run build:server",
-    "build:server": "vite build --config vite.server.config.ts",
-    "prepare": "vite build && npm run build:server",
-    "start": "node bin/sandboxmafia.mjs",
-    "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "start": "node serve.js",
+    "test": "node --test",
+    "build": "node build.js"
   },
-  "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@types/three": "^0.187.0",
-    "three": "^0.187.0",
-    "tsx": "^4.20.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4"
-  },
-  "bin": {
-    "sandbox-mafia": "bin/sandboxmafia.mjs",
-    "sandboxmafia": "bin/sandboxmafia.mjs"
-  },
-  "files": [
-    "bin",
-    "dist",
-    "dist-server",
-    "README.md",
-    "LOGOS.md"
-  ],
-  "engines": {
-    "node": ">=20"
-  }
+  "engines": { "node": ">=20" }
 }

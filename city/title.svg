@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 76" fill="#ffedc7">
+  <g fill="#efb962">
+    <path d="M0 9h16l4 2H0zm164 0h-16l-4 2h20z"/>
+    <text x="84" y="15" font-family="Arial,sans-serif" font-size="14" font-weight="900" text-anchor="middle" letter-spacing="4.8">SANDBOX</text>
+  </g>
+  <g transform="translate(0 23)">
+    <path d="M0 0h14l5 25 5-25h14v49H28V18l-6 31h-7L9 18v31H0z"/>
+    <path id="a" fill-rule="evenodd" d="M42 49l7-49h18l7 49H62l-1-10h-7l-1 10zm13-19h5L58 8z"/>
+    <path d="M78 0h26v10H90v10h12v10H90v19H78zM108 0h12v49h-12z"/>
+    <use href="#a" x="82"/>
+    <path fill="#ee654c" d="M158 40l4 5-4 5-4-5z" transform="translate(3)"/>
+  </g>
+</svg>
