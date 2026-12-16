@@ -15,7 +15,7 @@ import { GANG_IDS, type ProviderId, type Unit } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
-const PRODUCER_ONE_LINER = "npx github:goums/simbox feed";
+const PRODUCER_ONE_LINER = "npx github:goums/starbox feed";
 
 let all: Unit[] = [];
 let shown: Unit[] = [];

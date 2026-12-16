@@ -1,6 +1,6 @@
 # Sandbox Mafia
 
-Every sandbox you run, as a night-city crime game. A sibling of [Simbox](https://github.com/goums/simbox).
+Every sandbox you run, as a night-city crime game. A sibling of [Starbox](https://github.com/goums/starbox).
 
 Each of the 13 cloud providers is a **gang**, named after the provider (with a mob epithet), showing its real logo on its turf sign, car decals and scoreboard. A turf **grows with its machine count** (more blocks, a taller HQ, a wider district); a provider with no machines is a small empty storefront. Boat's units are **real boats** moored in a harbour with berths, cranes and a lighthouse. Each project is a **safehouse** in the gang's turf. Each sandbox is a **crew member with a ride**, sized by vCPU and RAM. Sandboxes with no project are **freelancers** in the no-man's-land block at the centre of town.
 
@@ -20,11 +20,11 @@ Click a car for a short mob-style line in the gang's voice (Web Speech API, so i
 
 ## Feeds (your own sandboxes)
 
-Sandbox Mafia holds **no keys and calls no provider**. It reads **anonymous activity feeds** (`sandbox-activity-feed/v1`, spec in [FEED.md](https://github.com/goums/simbox/blob/main/FEED.md)): one JSON snapshot per producer, with only provider, state, vCPU, memory, a zone label, start/stop times rounded to the minute and an opaque unit id. No names, hosts, IPs, account ids or keys are in a feed, and a feed is public by design (CORS `*`).
+Sandbox Mafia holds **no keys and calls no provider**. It reads **anonymous activity feeds** (`sandbox-activity-feed/v1`, spec in [FEED.md](https://github.com/goums/starbox/blob/main/FEED.md)): one JSON snapshot per producer, with only provider, state, vCPU, memory, a zone label, start/stop times rounded to the minute and an opaque unit id. No names, hosts, IPs, account ids or keys are in a feed, and a feed is public by design (CORS `*`).
 
 ```bash
 # 1. A producer holds the keys and publishes the feed (read-only list calls only)
-MUNITO_API_KEY=... BRIQ_API_KEY=... npx github:goums/simbox feed      # http://127.0.0.1:8787/feed.json
+MUNITO_API_KEY=... BRIQ_API_KEY=... npx github:goums/starbox feed      # http://127.0.0.1:8787/feed.json
 
 # 2. The city reads it. Either open the hosted page and add the feed in SETTINGS,
 #    or run the page locally, which finds a producer on 127.0.0.1:8787 by itself:

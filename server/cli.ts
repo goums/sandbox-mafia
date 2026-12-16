@@ -14,7 +14,7 @@ Options
   -h, --help     this help
 
 This serves the page and the provider logos on 127.0.0.1 only. It holds no keys: the city reads anonymous activity feeds.
-To see your own sandboxes run a feed producer next to it:  npx github:goums/simbox feed   (http://127.0.0.1:8787/feed.json, found automatically)`;
+To see your own sandboxes run a feed producer next to it:  npx github:goums/starbox feed   (http://127.0.0.1:8787/feed.json, found automatically)`;
 
 const args = process.argv.slice(2);
 const flag = (n: string) => args.includes(n);
@@ -38,7 +38,7 @@ if (!port) { console.error(`No free port from ${wanted} to ${wanted + 19}.`); pr
 
 const url = `http://127.0.0.1:${port}/`;
 console.log(`\n  SANDBOX MAFIA is open for business: ${url}`);
-console.log("  Reads anonymous activity feeds only. No keys here: run a producer for your own sandboxes (npx github:goums/simbox feed).\n");
+console.log("  Reads anonymous activity feeds only. No keys here: run a producer for your own sandboxes (npx github:goums/starbox feed).\n");
 if (!flag("--no-open") && env.SANDBOXMAFIA_OPEN !== "0") {
   const cmd = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
   try { spawn(cmd[0] as string, cmd[1] as string[], { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch { /* no browser available */ }
