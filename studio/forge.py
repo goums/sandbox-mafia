@@ -197,7 +197,7 @@ def reset():
     bg = scene.world.node_tree.nodes.get("Background")
     bg.inputs[0].default_value = (0.29, 0.41, 0.69, 1)
     bg.inputs[1].default_value = 0.55
-    camera = bpy.data.objects.new("Port Vesper", bpy.data.cameras.new("Orthographic"))
+    camera = bpy.data.objects.new("Vibe City", bpy.data.cameras.new("Orthographic"))
     scene.collection.objects.link(camera)
     camera.data.type = "ORTHO"
     camera.data.clip_end = 800

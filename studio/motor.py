@@ -107,8 +107,8 @@ def roof(x, w, h, color, trim, rake, open_top=False):
         loft([rect(x + w * 0.42, 0, bottom, 0.55, 11.7), rect(x + w * 0.42 - rake, 0, h, 0.55, 10.9)], GLASS)
 
 
-def motor(index, size=1, wreck=False):
-    base = BRANDS[index]
+def motor(index, size=1, wreck=False, livery=None):
+    base = livery or BRANDS[index]
     paint = metal(base, 0.25, 0.28)
     shade = metal(tint(base, "100f25", 0.53), 0.43, 0.28)
     trim = BRASS if index in [1, 4, 7, 13, 14] else CHROME

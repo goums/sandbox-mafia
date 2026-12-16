@@ -1,15 +1,17 @@
-# Sandbox Mafia · Port Vesper
+# Sandbox Mafia · Vibe City
 
 [Watch the live city](https://goums.github.io/sandbox-mafia/) · [Play the demo](https://goums.github.io/sandbox-mafia/?demo=1) · [Motor Pool](https://goums.github.io/sandbox-mafia/motor-pool.html) · [300-unit stress test](https://goums.github.io/sandbox-mafia/?demo=1&size=300)
 
-An isometric, read-only RTS view of anonymous cloud sandbox activity. Fifteen families split the city. Each car or launch is one sandbox; CPU and RAM set its size. Running units grow the family’s territory and headquarters. Boat operates on the water at Pier 9.
+An isometric, read-only RTS view of anonymous cloud sandbox activity. Fifteen families split Vibe City. Each marked car or launch is one sandbox; CPU and RAM set its size. Running units grow the family’s territory and headquarters. Boat operates on the water at Pier 9. Unmarked taxis, delivery trucks, emergency vehicles and people are ambient characters, never feed units.
 
 ## Play
 
-- Drag or use the arrow keys to pan. Scroll, pinch, or use `+` / `-` to zoom. Click the minimap to jump, the title to return downtown, or the overview button to see the whole island.
+- Drag or use the arrow keys to pan. Scroll, pinch, or use `+` / `-` to zoom. Click the minimap to jump, the title to return downtown, or the overview button to see all family districts and their surroundings.
 - Select a ride for its rap sheet and a spoken line. A family sign opens its roster, including vehicles behind buildings. **Biggest family** ranks the whole city by running units or their combined vCPU. `Esc` closes a panel.
 - A chevron means **on the job**; a down arrow means **arriving**; Z means **lying low**; an up arrow means **leaving**; ! means **busted**. A stop seen during play triggers a rival hit. A crossed-out wreck stays until the producer drops that recent stop. Old wrecks don’t replay their deaths on page load. Skirmishes are theatrical and don't change sandbox state. Click a street alert to watch.
 - **Demo** is a local v1 producer. Use **Start a turf war** on a family roster or **Force stop** on a ride’s rap sheet. The demo never controls or contacts providers’ APIs. Web Speech availability and voices depend on the OS/browser; lines also appear as text.
+- Click a street alert to follow a pursuit. Select Boat’s **Start a turf war** to watch a launch confront a car along the quay. Police respond to skirmishes and ambulances to hits. Only the feed determines a sandbox’s status.
+- Click or tap to start the original Web Audio score. The speaker button mutes speech, ambient sound and events together.
 
 ## Run locally
 
@@ -31,7 +33,7 @@ The two default feeds are `https://feed.ci-router.com/feed.json` and `https://fe
 
 ## Art and rendering
 
-Port Vesper uses original Blender models rendered by Cycles for the game's fixed isometric view. The city, headquarters and vehicle views are baked separately. The browser composites the resulting WebP layers in depth order with live traffic, lights and combat effects. It doesn't require WebGL, a GPU or Blender to play. See the [studio](studio/README.md) for editable scene sources and baking instructions.
+Vibe City uses original Blender models rendered by Cycles for the game's fixed isometric view. The city, headquarters and vehicle views are baked separately. The browser composites the resulting WebP layers in depth order with live traffic, lights and combat effects. It doesn't require WebGL, a GPU or Blender to play. See the [studio](studio/README.md) for editable scene sources and baking instructions.
 
 Open `motor-pool.html` to compare all 15 families' compact, signature and touring models. Click a vehicle to see the reverse angle. Boat's cars appear only in the showroom; its units are launches on the water in the game.
 

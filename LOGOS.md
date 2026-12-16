@@ -7,7 +7,7 @@ The game requests marks directly from the providers or their website’s own ass
 | Boat | `#263FA9` | [Ocean logomark](https://boat.dev/brand/logomark-ocean.svg) | [Boat](https://boat.dev/) |
 | Munito | `#702CF6` | [Pixel cube](https://munito.ai/favicon.ico) | [Brand guide](https://docs.munito.ai/brand) |
 | briq | `#F06A3C` | [Icon](https://briq.cloud/icon.svg) | [briq](https://briq.cloud/) |
-| InstaBox | `#3ECF8E` | [Favicon](https://instabox.sh/assets/fd000201231a1dba/favicon.svg) | [Product indicators](https://instabox.sh/) |
+| InstaBox | `#3ECF8E` | [Favicon](https://instabox.sh/assets/4d48ba96047d5696/favicon.svg) | [Product indicators](https://instabox.sh/) |
 | Luxor | `#FFC547` | [Icon](https://luxor.ai/icon.svg) | [Luxor](https://luxor.ai/) |
 | Agent37 | `#819B68` | [App icon](https://www.agent37.com/192.png) | [Running indicators](https://www.agent37.com/) |
 | run.cloud | `#6EE7F9` | [Logo](https://run.cloud/run-cloud-logo.svg) | [Product accent](https://run.cloud/) |

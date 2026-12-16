@@ -2,7 +2,7 @@ const marks = {
   boat: ['https://boat.dev/brand/logomark-ocean.svg', '#f5f5f5'],
   munito: ['https://munito.ai/favicon.ico', '#211629'],
   briq: ['https://briq.cloud/icon.svg', '#fff6e7'],
-  instabox: ['https://instabox.sh/assets/fd000201231a1dba/favicon.svg', '#101010'],
+  instabox: ['https://instabox.sh/assets/4d48ba96047d5696/favicon.svg', '#101010'],
   luxor: ['https://luxor.ai/icon.svg', '#000000'],
   agents37: ['https://www.agent37.com/192.png', '#ffffff'],
   runcloud: ['https://run.cloud/run-cloud-logo.svg', '#041c31'],

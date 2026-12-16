@@ -4,7 +4,16 @@ import { readFile } from 'node:fs/promises'
 import { families } from '../city/families.js'
 
 test('the published art includes every district, landscape and fleet layer within the asset budget', async () => {
-  const names = ['waterfront', 'buoy', 'fleet', ...families.flatMap((f) => [`hq-${f.index}`, `yard-${f.index}`])]
+  const names = [
+    'waterfront',
+    'buoy',
+    'fleet',
+    'people',
+    'civic',
+    'hydrant',
+    ...Array.from({ length: 6 }, (_, i) => `outer-${i}`),
+    ...families.flatMap((f) => [`hq-${f.index}`, `yard-${f.index}`]),
+  ]
   let bytes = 0
   for (const name of names) {
     const image = await readFile(new URL(`../city/${name}.webp`, import.meta.url))

@@ -1,8 +1,11 @@
 import { families } from './families.js'
 import { ink, cream, mix, Pen, paper } from './ink.js'
-import { district, height, sea, islandRoads, ordered, center } from './town.js'
+import { district, height, outskirts, cityRoads, ordered, center } from './town.js'
 import { vehicle, marker } from './vehicles.js'
-import { clamp, drawFight } from './action.js'
+import { clamp } from './action.js'
+import { drawFight } from './scenes.js'
+import { cityTraffic, pavement } from './locals.js'
+import { sound } from './sound.js'
 import { mark } from './logos.js'
 import { loadArt } from './assets.js'
 
@@ -15,7 +18,7 @@ const miniScale = 0.064
 const bright = (f) => mix(f.color, '#ffffff', 0.3)
 const cache = new Map()
 const layers = Array.from({ length: 8 }, () => [])
-let water, streetscape
+let terrain, streetscape
 const cam = { x: 0, y: 0, z: 1 }
 let w,
   h,
@@ -24,6 +27,7 @@ let w,
   dirty = true,
   goal,
   tracked,
+  pursuit,
   hover,
   slow = 0
 const screen = (x, y) => [(x - cam.x) * cam.z + w / 2, (y - cam.y) * cam.z + h / 2]
@@ -34,6 +38,7 @@ export const home = () => move(0, -38, clamp(Math.min((w - 150) / 1360, h / 830)
 export const fit = () => move(...center, fitZoom())
 function move(x, y, z) {
   tracked = null
+  pursuit = null
   goal = { x, y, z: zoom(z) }
 }
 function bind(c) {
@@ -73,14 +78,27 @@ export function follow(key, streets) {
   tracked = key
 }
 export function showFight(e) {
-  focus((e.x + e.foe.x) / 2, (e.y + e.foe.y) / 2, Math.min(2, w / 325), false)
+  if (e.key && e.age >= 4.1) {
+    focus(e.x, e.y - 12, Math.min(2.15, w / 320), false)
+    return
+  }
+  focus((e.x + e.foe.x) / 2, (e.y + e.foe.y) / 2, Math.min(1.96, w / 440), false)
+  pursuit = e
 }
 export function release() {
   tracked = null
+  pursuit = null
 }
-export function visible(point) {
+export function visible(point, margin) {
   const [x, y] = screen(point.x, point.y)
+  if (margin !== undefined) return x > -margin && x < w + margin && y > -margin && y < h + margin
   return x > 100 && x < w - 100 && y > 135 && y < h - 100
+}
+export function spatial(pos) {
+  const [x, y] = screen(pos.x, pos.y)
+  const dx = (x / w) * 2 - 1,
+    dy = (y / h) * 2 - 1
+  return [clamp(dx, -0.94, 0.94), 1 / (1 + 0.39 * (dx * dx + dy * dy))]
 }
 function zoomAt(z, x = w / 2, y = h / 2) {
   const [u, v] = coord(x, y)
@@ -137,11 +155,11 @@ export function sync(world) {
 function paint(world) {
   const c = land.getContext('2d')
   bind(c)
-  c.fillStyle = '#12324b'
+  c.fillStyle = '#172640'
   c.fillRect(-9000, -6000, 18000, 12000)
-  c.drawImage(water, -2100, -1300, 4200, 2600)
+  c.drawImage(terrain, -2900, -1930, 5800, 3420)
   if (goal) c.drawImage(streetscape, -1500, -1100, 3000, 2200)
-  else islandRoads(new Pen(c))
+  else cityRoads(new Pen(c))
   tags.className = cam.z < 0.39 ? 'wide tiny' : cam.z < 0.76 ? 'wide' : ''
   for (const layer of layers) layer.length = 0
   for (const f of ordered) {
@@ -191,6 +209,20 @@ function paint(world) {
 }
 
 export function render(world, streets, t, dt, selected) {
+  if (pursuit) {
+    const e = pursuit
+    if (e.age > 5.53 || !streets.fights.includes(e)) {
+      pursuit = null
+    } else {
+      const k = e.key ? 0.46 * clamp((4.14 - e.age) / 0.7) : 0.5
+      const shake = e.key ? Math.max(0, 1 - Math.abs(e.age - 4.06) * 4, 1 - Math.abs(e.age - 5.16) * 3.7) : 0
+      goal = {
+        x: e.x + (e.foe.x - e.x) * k + Math.sin(t * 67) * shake * 12,
+        y: e.y + (e.foe.y - e.y) * k - 13 + Math.sin(t * 86) * shake * 8,
+        z: Math.min(1.96 + (e.key ? 0.23 * clamp((e.age - 2.7) / 0.64) : 0), w / (e.shore ? 510 : 375)),
+      }
+    }
+  }
   if (tracked) {
     const car = streets.cars.get(tracked)
     if (!car) tracked = null
@@ -217,13 +249,16 @@ export function render(world, streets, t, dt, selected) {
   p.density = cam.z * dpr
   bind(c)
   const cheap = low || cam.z < 0.65
-  const flashing = new Map(streets.fights.filter((e) => e.key).map((e) => [e.key, e]))
+  const events = [...streets.fights, ...streets.aftermath]
+  const flashing = new Set(streets.fights.map((e) => e.key))
+  cityTraffic(p, t, visible, sound, events)
   const lanes = Array.from({ length: 8 }, () => [])
   for (const car of streets.cars.values()) {
     const { family: f, x, y, dir } = car
     if (Math.abs(x - cam.x) > w / 2 / cam.z + 80 || Math.abs(y - cam.y) > h / 2 / cam.z + 80) continue
     let level = f.i + f.j + (dir === 1 || dir === 2 || f.id === 'boat' ? 1 : 0)
-    if (car.key === selected || flashing.has(car.key)) level = 7
+    if (flashing.has(car.key)) continue
+    if (car.key === selected) level = 7
     lanes[level].push(car)
   }
   for (let n = 0; n < lanes.length; n++) {
@@ -231,14 +266,17 @@ export function render(world, streets, t, dt, selected) {
       const { key, x, y, dir, size } = car
       const active = selected === key,
         over = hover === key
-      const obscured =
-        !active &&
-        streets.fights.some(
-          (e) => e.key !== key && Math.hypot(x - (e.x + e.foe.x) / 2, y - (e.y + e.foe.y) / 2) < 109,
-        )
-      if (obscured) c.globalAlpha = 0.25
-      const e = flashing.get(key)
-      const state = e && t - e.start < 3.08 ? 'running' : car.state
+      const closeBy = events.find(
+        (e) =>
+          e.key !== key &&
+          (Math.hypot(x - e.x, y - e.y) < 88 ||
+            (e.age < 5 && Math.hypot(x - e.foe.x, y - e.foe.y) < 65) ||
+            (e.age > 4 && Math.hypot(x - e.police.x, y - e.police.y) < 52) ||
+            (e.key && e.age > 5.6 && Math.hypot(x - e.ambulance.x, y - e.ambulance.y) < 48)),
+      )
+      const obscured = !active && closeBy
+      if (obscured) c.globalAlpha = closeBy.age > 3.65 ? 0.07 : 0.19
+      const state = car.state
       if (active || over) {
         p.disc(x, y, 32 * size, '#ffdd643d', 16 * size, cream, 2.4 / cam.z)
         p.glow(x, y, 46 * size, '#fabb33', 0.38, 0.6)
@@ -256,6 +294,7 @@ export function render(world, streets, t, dt, selected) {
         )
       if (obscured) c.globalAlpha = 1
     }
+    for (const e of events) if ((e.level ?? 7) === n) drawFight(p, e)
     for (const { layer, left, top, split, f, canvas } of layers[n]) {
       if (canvas) c.drawImage(canvas, f.x - 290, f.y - 260, 580, 520)
       else {
@@ -265,6 +304,7 @@ export function render(world, streets, t, dt, selected) {
         c.restore()
       }
     }
+    if (!cheap) pavement(p, t, visible, n)
   }
   if (!cheap) {
     const boat = families[0]
@@ -280,7 +320,6 @@ export function render(world, streets, t, dt, selected) {
     p.poly(g, [0, 0], [400, -140], [400, 140])
     c.restore()
   }
-  for (const event of streets.fights) drawFight(p, event, t)
   if (!low && t > 3 && !goal) {
     slow = Math.max(0, slow + (dt > 0.031 ? 1 : -1))
     if (slow > 24) {
@@ -292,8 +331,11 @@ export function render(world, streets, t, dt, selected) {
 
 export async function setup(streets, openUnit, openFamily, close) {
   await loadArt()
-  water = paper(4200, 2600, 1, sea)
-  streetscape = paper(3000, 2200, 1, islandRoads)
+  terrain = paper(5800, 3420, 0.76, (p) => {
+    p.c.translate(0, 220)
+    outskirts(p)
+  })
+  streetscape = paper(3000, 2200, 1, cityRoads)
   resize()
   home()
   Object.assign(cam, goal)
@@ -344,9 +386,9 @@ export async function setup(streets, openUnit, openFamily, close) {
         drag.moved = true
       } else if (Math.hypot(e.x - drag.x, e.y - drag.y) > 4) drag.moved = true
       if (drag.moved) {
-        goal = tracked = null
-        cam.x = clamp(cam.x + (old.x - e.x) / cam.z, -1220, 1220)
-        cam.y = clamp(cam.y + (old.y - e.y) / cam.z, -740, 520)
+        goal = tracked = pursuit = null
+        cam.x = clamp(cam.x + (old.x - e.x) / cam.z, -1900, 1900)
+        cam.y = clamp(cam.y + (old.y - e.y) / cam.z, -1300, 700)
         dirty = true
       }
     } else {
@@ -406,8 +448,8 @@ export async function setup(streets, openUnit, openFamily, close) {
     const d = 140 / cam.z
     if (e.key.startsWith('Arrow') && !e.target.closest('aside'))
       move(
-        clamp(cam.x + (e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0), -1200, 1200),
-        clamp(cam.y + (e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0), -730, 500),
+        clamp(cam.x + (e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0), -1900, 1900),
+        clamp(cam.y + (e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0), -1300, 700),
         cam.z,
       )
   })

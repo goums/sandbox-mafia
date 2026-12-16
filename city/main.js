@@ -1,5 +1,6 @@
 import { families } from './families.js'
-import { mix, Pen } from './ink.js'
+import { Pen } from './ink.js'
+import { unlock, sound, setMuted } from './sound.js'
 import { combine, decode, demo, subscribe, states } from './feed.js'
 import { feeds } from './config.js'
 import { mark } from './logos.js'
@@ -27,33 +28,9 @@ const sources = isLocal && params.has('local') ? ['http://127.0.0.1:8787/feed.js
 const aside = $('aside'),
   panel = $('section'),
   event = $('#event')
-let muted = false,
-  audio,
-  noise
-addEventListener('pointerdown', () => {
-  if (!window.AudioContext || muted) return
-  audio ??= new AudioContext()
-  if (audio.state === 'suspended') audio.resume()
-  if (!noise) {
-    noise = audio.createBuffer(1, audio.sampleRate * 0.6, audio.sampleRate)
-    const samples = noise.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-  }
-})
-function fx(heavy = false) {
-  if (!audio || muted) return
-  const t = audio.currentTime,
-    source = audio.createBufferSource(),
-    filter = audio.createBiquadFilter(),
-    gain = audio.createGain()
-  source.buffer = noise
-  filter.frequency.setValueAtTime(heavy ? 1000 : 3200, t)
-  filter.frequency.exponentialRampToValueAtTime(80, t + (heavy ? 0.45 : 0.15))
-  gain.gain.setValueAtTime(heavy ? 0.48 : 0.15, t)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + (heavy ? 0.57 : 0.29))
-  source.connect(filter).connect(gain).connect(audio.destination)
-  source.start()
-}
+let muted = false
+addEventListener('pointerdown', () => unlock(view.spatial))
+addEventListener('keydown', () => unlock(view.spatial))
 function speak(f) {
   if (muted || !window.speechSynthesis) return
   speechSynthesis.cancel()
@@ -67,6 +44,8 @@ function speak(f) {
 }
 $('#sound').onclick = () => {
   muted = !muted
+  setMuted(muted)
+  if (!muted) unlock(view.spatial)
   $('#sound').innerHTML = icon(muted ? 'mute' : 'sound')
   $('#sound').ariaLabel = $('#sound').title = muted ? 'Enable sound' : 'Mute'
   if (muted) window.speechSynthesis?.cancel()
@@ -84,15 +63,40 @@ let t = 0,
   lastEvent
 function announce(e) {
   lastEvent = e
-  event.innerHTML = `${icon('fight')}<strong>${e.key ? 'Hit ordered' : 'Turf war'}</strong>${e.g.name} ${e.key ? 'hits' : 'vs.'} ${e.f.name}`
+  event.innerHTML = `${icon('fight')}<strong>${e.shore ? 'Quay shootout' : e.key ? 'Hit ordered' : 'Street chase'}</strong>${e.g.name} ${e.key ? 'hits' : 'vs.'} ${e.f.name}`
   event.hidden = false
-  noticeUntil = t + 5.6
+  noticeUntil = t + (e.key ? 9.8 : 6)
   event.onclick = () => {
     close()
     view.showFight(e)
   }
 }
-const streets = new Streets(announce, fx, view.visible)
+function dispatch() {
+  if (t > noticeUntil || !lastEvent) {
+    event.hidden = true
+    return
+  }
+  if (event.hidden) return
+  const { age, key, shore } = lastEvent
+  const status =
+    age >= 6
+      ? 'Emergency response'
+      : age >= 5.16 && key
+        ? 'Wreck'
+        : age >= 4.06 && key
+          ? 'Crash'
+          : age >= 4.18
+            ? 'Police pursuit'
+            : shore
+              ? 'Quay shootout'
+              : age >= 0.52
+                ? 'Shots fired'
+                : key
+                  ? 'Hit ordered'
+                  : 'Street chase'
+  if (event.querySelector('strong').textContent !== status) event.querySelector('strong').textContent = status
+}
+const streets = new Streets(announce, sound, view.visible)
 function close() {
   mode = selected = family = null
   aside.hidden = true
@@ -216,11 +220,11 @@ $('#help').onclick = () => {
   open(
     'help',
     'Field guide',
-    `<h2>Port Vesper</h2><p>Every car or launch is an anonymous cloud sandbox. Bigger rides carry more CPU and RAM. Family HQs grow taller with every wave of running units.</p>
+    `<h2>Vibe City</h2><p>A ride with a marker is an anonymous cloud sandbox. Bigger rides carry more CPU and RAM. Family HQs grow with running units. Patrols, ambulances, cabs, couriers and pedestrians are city life, not sandboxes.</p>
     <p>Drag to pan, scroll or pinch to zoom. Select a family sign to tour its turf, a vehicle for its rap sheet, or a street alert to follow a fight.</p>
     <div class="legend">${states.map((s, i) => `<i style="color:${signals[s]}">${['▼', '↓', 'Z', '↑', '×', '!'][i]}</i><b>${stateNames[s]}</b><span>${s}</span>`).join('')}</div>
     <p>Turf wars are for show. A stop turns a ride into a wreck until it leaves the feed. Nothing here controls a sandbox.</p>
-    <p>Switch to Demo to stage a hit from a rap sheet or a turf war from a family HQ. Voice lines use your browser’s speech engine.</p>${button('tour', 'City overview')}`,
+    <p>In Demo, force a stop from a rap sheet or start a turf war from an HQ. Pick Boat for a waterfront fight. Click a street alert to follow the action. The speaker controls the city mix and browser voices.</p>${button('tour', 'City overview')}`,
   )
   $('#tour').onclick = () => {
     close()
@@ -249,6 +253,7 @@ function switchMode(fake, initial = false) {
   close()
   streets.cars.clear()
   streets.fights = []
+  streets.aftermath = []
   streets.pending = []
   streets.next = t + 9
   event.hidden = true
@@ -289,8 +294,8 @@ function frame(now) {
   const dt = Math.min(0.08, (now - last) / 1000)
   last = now
   t += dt
-  if (t > noticeUntil) event.hidden = true
   streets.step(t)
+  dispatch()
   view.render(world, streets, t, dt, selected)
   requestAnimationFrame(frame)
 }

@@ -17,18 +17,18 @@ const growth = (count) => Math.min(1, Math.sqrt(count / 20))
 export function height(f, count) {
   return heights[f.index] * (0.84 + 0.24 * growth(count)) + (f.index === 0 ? 36 : 0)
 }
-export function sea(p) {
+export function outskirts(p) {
   const rand = random(663)
   const c = p.c
-  c.drawImage(assets.waterfront, -1950, -1245, 3900, 2300)
+  c.drawImage(assets.waterfront, -2900, -1930, 5800, 3420)
   c.save()
   p.face(null, [
-    [-870, -870, -18],
-    [530, -870, -18],
-    [530, 190, -18],
+    [-4500, -4500, -18],
+    [4500, -4500, -18],
+    [4500, 190, -18],
     [-150, 190, -18],
     [-150, 530, -18],
-    [-870, 530, -18],
+    [-4500, 530, -18],
   ])
   c.rect(-3000, -1800, 6000, 3600)
   c.clip('evenodd')
@@ -46,8 +46,58 @@ export function sea(p) {
     if (i % 6 === 0) p.line('#96ece93b', 1, [x + w - 1, y + 4], [x + w * 1.5, y + 4])
   }
   c.restore()
+  const blocks = []
+  const neighbors = new Map()
+  for (let i = -11; i <= 12; i++)
+    for (let j = -11; j <= (i < 2 ? 3 : 2); j++) {
+      if (i >= 0 && i < 4 && j >= 0) continue
+      const x = (i - j) * block,
+        y = (i + j - 4) * block * slope
+      if (Math.abs(x) > 3200 || y < -2200 || y > 1750) continue
+      const distance = Math.max(0, -i, i - 3, -j)
+      const avoid = [neighbors.get(`${i - 1}:${j}`), neighbors.get(`${i}:${j - 1}`)]
+      const choices = [0, 1, 2, 3, 4, 5].filter((k) => !avoid.includes(k) && !(k === 1 && avoid.includes(0)))
+      const index =
+        j >= 2 && !avoid.includes(2) && rand() < 0.63 ? 2 : choices[Math.floor(rand() * choices.length)]
+      neighbors.set(`${i}:${j}`, index)
+      blocks.push({ x, y, distance, index, flip: rand() < 0.5 ? -1 : 1 })
+    }
+  c.save()
+  for (const { x, y, distance, index, flip } of blocks.sort((a, b) => a.y - b.y)) {
+    c.save()
+    c.translate(x, y)
+    c.scale(flip, 1)
+    c.globalAlpha = 0.65 * Math.exp(-0.4 * (distance - 1))
+    for (let i = -120; i < 138; i += 28) {
+      p.slab(i, -171, 14, 1.9, 0, '#8d9ca888')
+      p.slab(-171, i, 1.9, 14, 0, '#8d9ca888')
+    }
+    p.glow(0, -4, 240, '#384464', 0.54, 0.52)
+    c.drawImage(assets[`outer-${index}`], -272, -276, 544, 422)
+    c.restore()
+  }
+  for (const [w, h] of [
+    [2900, 0],
+    [0, 1710],
+  ]) {
+    const fog = c.createLinearGradient(-w, -220 - h, w, h - 220)
+    for (const [stop, alpha] of [
+      [0, 'ff'],
+      [0.11, 'a6'],
+      [0.23, '18'],
+      [0.32, '00'],
+      [0.68, '00'],
+      [0.77, '18'],
+      [0.89, 'a6'],
+      [1, 'ff'],
+    ])
+      fog.addColorStop(stop, '#172640' + alpha)
+    c.fillStyle = fog
+    c.fillRect(-2900, -1930, 5800, 3420)
+  }
+  c.restore()
 }
-export function islandRoads(p) {
+export function cityRoads(p) {
   const rand = random(143)
   for (const f of families) {
     if (f.id === 'boat') continue
@@ -85,8 +135,8 @@ export function islandRoads(p) {
       }
     }
   }
-  for (let k = -850; k < 510; k += 56) {
-    for (const side of [0, 1]) {
+  for (let k = -1354; k < 1182; k += 56) {
+    for (const side of k > 180 && k < 510 ? [0, 1] : [1]) {
       const e = side ? (k > -150 ? 184 : 524) : k > 180 ? -156 : 524
       const x = side ? k : e,
         y = side ? e : k
@@ -100,7 +150,7 @@ export function islandRoads(p) {
     }
   }
   for (const [x, y] of [
-    [990, 225],
+    [530, 623],
     [270, 720],
     [-1100, 53],
     [360, 660],

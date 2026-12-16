@@ -6,11 +6,11 @@ SEA = metal("105657", 0.25, 0.34)
 
 
 def wall(delta, z):
-    a = -870 - delta
-    b = 530 + delta
+    a = -3300 - delta
+    b = 3300 + delta
     d = 190 + delta
     e = -150 + delta
-    return [(a, a, z), (b, a, z), (b, d, z), (e, d, z), (e, b, z), (a, b, z)]
+    return [(a, a, z), (b, a, z), (b, d, z), (e, d, z), (e, 530 + delta, z), (a, 530 + delta, z)]
 
 
 def sea():
@@ -53,10 +53,11 @@ def city():
             box(x, y, 1.23, 255, 255, 8, ASPHALT, 1.5, 15, hidden=True)
             for u, v in [(114, -41), (-114, 41), (60, -114), (-60, 114), (104, 100)]:
                 light((x + u, y + v, 28), "ffae64", 585, 7.3)
-    for k in range(-850, 510, 56):
-        for side in [0, 1]:
-            e = (184 if k > -150 else 524) if side else (-156 if k > 180 else 524)
-            x, y = (k, e) if side else (e, k)
+    for k in range(-2138, 2670, 56):
+        edge = [(k, 184 if k > -150 else 524)]
+        if 180 < k < 510:
+            edge.append((-156, k))
+        for x, y in edge:
             cyl(x, y, 1, 4.6, 2.24, "394855", 0.51, 16)
             cyl(x, y, 3.2, 3.36, 4.2, "222939", 0.38, 16)
             cyl(x, y, 7.4, 3.62, 2.7, glow("ffd266", 4), 0.42, 16)
@@ -66,7 +67,7 @@ def city():
     for i in [-99, 0, 99]:
         light((i + 11, 455, 27), "ffac50", 305, 5)
     realize()
-    im = render("waterfront", 3900, 2300, float(os.getenv("LEVEL", "1")), 95, bloom=0)
+    im = render("waterfront", 5800, 3420, float(os.getenv("LEVEL", ".76")), 220, bloom=0)
     pack(im, "waterfront", 88)
 
 
