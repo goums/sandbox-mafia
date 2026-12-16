@@ -32,7 +32,7 @@ npx github:goums/sandbox-mafia
 ```
 
 - **Add feeds:** SETTINGS -> FEEDS takes an https URL (or `http://127.0.0.1…` for a producer on your machine). Feeds are saved in your browser (localStorage) and merged into one city. `?feed=URL` (repeatable) adds a feed for one visit.
-- **Seed feeds:** build with `VITE_MAFIA_FEEDS="https://a.example/feed.json,https://b.example/feed.json"` to ship a default list. Without any feed the page shows the built-in **demo feed** (fake gangs, same format and same parser).
+- **Seed feeds:** build with `VITE_MAFIA_FEEDS="https://a.example/feed.json,https://b.example/feed.json"` to ship a default list (the hosted Pages build ships the ci-router feed, `https://feed.stg.ci-router.com/feed.json`; the demo stays one checkbox away in SETTINGS). Without any feed the page shows the built-in **demo feed** (fake gangs, same format and same parser).
 - **Zones:** a feed's zone label becomes the safehouse (turf block); units with no zone are freelancers.
 - **Polling:** each feed is fetched no faster than its `intervalSeconds` (never under 10 s), revalidated with its ETag, backs off on errors and keeps its last good snapshot (dropped after 10 min of silence). A document that fails strict validation is refused.
 - Stopped units arrive only inside the feed's `recentMinutes` window (30 by default); that is what the parked cars and boats are made of.
