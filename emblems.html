@@ -35,15 +35,14 @@
       button { background: var(--ink); color: #090a11; border-color: var(--ink); }
       button:hover { filter: brightness(1.2); }
       output { display: block; color: #d4d9e8; font: italic 15px/1.35 Arial, sans-serif; margin-top: 12px; min-height: 2.7em; }
-      aside { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px; }
+      aside { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
       aside h2 { margin-bottom: 8px; }
       aside small { color: #8f98af; }
       aside canvas {
-        max-width: 100%; height: auto;
+        width: min(100%, 256px); height: auto;
         background: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px);
         background-size: 25% 25%; border: 1px solid #252835; border-width: 0 1px 1px 0;
       }
-      @media (max-width: 720px) { aside { grid-column: 1 / -1; padding: 20px 0; } }
       footer { margin-top: 28px; color: #c7cedb; font-size: 14px; }
       @media (max-width: 400px) { article { padding: 12px; } header small, figcaption { font-size: 10px; } }
     </style>
@@ -51,7 +50,7 @@
   <body>
     <header>
       <div><p>Sandbox Mafia / Street directory</p><h1>Provider marks</h1></div>
-      <small>13 providers / DOM · WebGL · Fallback</small>
+      <small><span id="provider-count"></span> providers / DOM · WebGL · Fallback</small>
     </header>
     <main></main>
     <footer>Not affiliated with any provider; logos are trademarks of their owners.</footer>

@@ -117,13 +117,13 @@ export function createGame(opts: GameOptions): Game {
     overview: () => rig.overview(),
     setLineup(list) {
       if (!list) { units.setShowcase?.(false); units.setUnits(latest, layout); return []; }
-      const perRow = Math.ceil(list.length / 2), spacing = 9.2, rowGap = 13;
-      const placed = list.map((u, i) => { const row = i < perRow ? 0 : 1, k = row ? i - perRow : i, n = row ? list.length - perRow : perRow; return { id: u.id, x: (k - (n - 1) / 2) * spacing, z: -9 + row * rowGap }; });
+      const yard = layout.turfOf("free").center, perRow = Math.ceil(list.length / 2), spacing = 6.9, rowGap = 13;
+      const placed = list.map((u, i) => { const row = i < perRow ? 0 : 1, k = row ? i - perRow : i, n = row ? list.length - perRow : perRow; return { id: u.id, x: yard.x + (k - (n - 1) / 2) * spacing, z: yard.z - 9 + row * rowGap }; });
       const bySlot = new Map(placed.map((p) => [p.id, { unitId: p.id, houseId: "lineup", x: p.x, z: p.z, heading: 0.55, index: 0, berth: p.id.startsWith("boat:") }] as const));
       const lineupLayout: CityLayout = { ...layout, slotOf: (id) => bySlot.get(id), houseOf: () => undefined };
       units.setShowcase?.(true);
       units.setUnits(list, lineupLayout);
-      rig.flyTo(0, 0, 62, true);
+      rig.flyTo(yard.x, yard.z, 60, true);
       return placed;
     },
     positionOf: (id) => { const p = units.positionOf(id); return p && { x: p.x, y: p.y, z: p.z }; },

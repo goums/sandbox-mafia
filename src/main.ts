@@ -1,6 +1,6 @@
 import "./style.css";
 import { createGame, type Game } from "./game";
-import { createFeedSource, demoLoader, type FeedStatus, type FleetSource, type FleetUpdate, type Statuses } from "./fleet/source";
+import { createFeedSource, demoLoader, mergeFeeds, type FeedStatus, type FleetSource, type FleetUpdate, type Statuses } from "./fleet/source";
 import { DEMO_FEED, dedupeFeeds, feedRef, loadUserFeeds, LOCAL_PRODUCER_URL, MAX_USER_FEEDS, normalizeFeedUrl, paramFeeds, saveUserFeeds, seedFeeds, type FeedRef } from "./fleet/feeds";
 import { parseFeed } from "./fleet/feed";
 import { createBoard } from "./ui/board";
@@ -22,9 +22,11 @@ let shown: Unit[] = [];
 let showRetired = false;
 let retiredCount = 0;
 let selectedId: string | null = null;
-let update: FleetUpdate = { units: [], statuses: {}, stoppedTotal: 0, families: { ok: 0, configured: 0 }, feeds: [] };
-let statuses: Statuses = {};
 const stored = (k: string) => localStorage.getItem(k);
+let update: FleetUpdate = { units: [], statuses: {}, stoppedTotal: 0, families: { ok: 0, configured: 0 }, feeds: [] };
+let feedStates: FeedStatus[] = [];
+let view = stored("mafia-view") ?? "all";
+let statuses: Statuses = {};
 let parkedMinutes = Number(stored("mafia-parked-min")) || 0;
 let serverParked = DEFAULT_PARKED_MINUTES;
 let shootouts = stored("mafia-shootouts") !== "0";
@@ -68,12 +70,14 @@ function placeSubtitle() {
   el.style.left = `${Math.max(120, Math.min(innerWidth - 120, s.x))}px`; el.style.top = `${Math.max(90, s.y - 20)}px`;
 }
 
+const feedLabelOf = (u: Unit) => (feedStates.length > 1 ? feedStates.find((f) => f.ref.id === u.feed)?.ref.label : undefined);
+
 function select(id: string | null) {
   selectedId = id; game.select(id);
   const rap = $("rap");
   const u = id ? shown.find((x) => x.id === id) : undefined;
   if (!u) { rap.hidden = true; return; }
-  renderRap(rap, u, () => select(null), () => game.focusUnit(u.id), effectiveParked());
+  renderRap(rap, u, () => select(null), () => game.focusUnit(u.id), effectiveParked(), feedLabelOf(u));
   say(u);
 }
 
@@ -96,7 +100,7 @@ function apply() {
   radar.set(game.layout, shown, (id) => { const p = game.positionOf(id); return p && { x: p.x, z: p.z }; });
   renderBar();
   const u = selectedId ? shown.find((x) => x.id === selectedId) : undefined;
-  if (u && !$("rap").hidden) renderRap($("rap"), u, () => select(null), () => game.focusUnit(u.id), minutes);
+  if (u && !$("rap").hidden) renderRap($("rap"), u, () => select(null), () => game.focusUnit(u.id), minutes, feedLabelOf(u));
 }
 
 function renderBar() {
@@ -168,9 +172,32 @@ function gate(show: boolean) {
   el.querySelector("button")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(PRODUCER_ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
 }
 
-function receive(next: FleetUpdate) {
-  update = next; all = next.units; statuses = next.statuses; serverParked = next.recentMinutes ?? serverParked;
-  setBadge(); apply(); renderSettings();
+function receive(feeds: FeedStatus[]) {
+  feedStates = feeds;
+  if (view !== "all" && !feeds.some((f) => f.ref.id === view)) view = "all";
+  rebuild();
+}
+
+/** Re-merge the feeds for the selected view and redraw everything that depends on it. */
+function rebuild() {
+  update = mergeFeeds(feedStates, view);
+  all = update.units; statuses = update.statuses; serverParked = update.recentMinutes ?? serverParked;
+  setBadge(); renderViews(); apply(); renderSettings();
+}
+
+const offlineOf = (f: FeedStatus) => !f.data && f.state !== "loading";
+
+function renderViews() {
+  const el = $("views"), offline = $("offline");
+  const feeds = feedStates;
+  el.hidden = feeds.length < 2;
+  if (feeds.length >= 2) {
+    el.innerHTML = [`<button data-view="all" class="${view === "all" ? "on" : ""}">ALL</button>`, ...feeds.map((f) => `<button data-view="${esc(f.ref.id)}" class="${view === f.ref.id ? "on" : ""} ${f.data ? (f.state === "error" ? "stale" : "up") : offlineOf(f) ? "down" : "wait"}" title="${esc(f.ref.label)}"><i></i>${esc(f.ref.short)}${offlineOf(f) ? " · OFFLINE" : ""}</button>`)].join("");
+    for (const b of el.querySelectorAll<HTMLButtonElement>("button")) b.onclick = () => { view = b.dataset.view!; localStorage.setItem("mafia-view", view); rebuild(); };
+  }
+  const f = view === "all" ? undefined : feeds.find((x) => x.ref.id === view);
+  offline.hidden = !(f && offlineOf(f));
+  if (f && offlineOf(f)) offline.innerHTML = `<b>${esc(f.ref.label)}</b><span>isn't answering yet. It is probably not live: coming soon.</span><small>${esc(f.ref.url)} · checking again shortly${f.error ? ` (${esc(f.error)})` : ""}</small>`;
 }
 
 let userFeeds: FeedRef[] = loadUserFeeds();

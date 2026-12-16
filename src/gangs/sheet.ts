@@ -17,6 +17,7 @@ function preview(voice: GangVoice, text: string) {
 }
 
 const gallery = document.querySelector("main")!;
+document.getElementById("provider-count")!.textContent = String(gangList.length);
 installLogoFallback();
 if (new URLSearchParams(location.search).has("proxy")) setLogoBase("./logo");
 for (const gang of gangList) {

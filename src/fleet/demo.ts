@@ -5,7 +5,7 @@ const ZONES = ["production", "staging", "ci run", "zone-3fa2c1", "zone-91be07", 
 const SIZES: Array<[number, number]> = [[1, 2], [1, 2], [2, 4], [2, 4], [2, 8], [4, 8], [4, 16], [8, 16], [8, 32], [16, 64], [32, 128]];
 /** How many units each fake gang starts with, so the scoreboard has a clear boss and a few small fry. */
 const GANG_SIZE: Record<ProviderId, number> = {
-  munito: 34, runcloud: 26, briq: 22, orble: 19, lizard: 17, depot: 15, boat: 13, luxor: 12, celesto: 10, agents37: 8, instabox: 7, superserve: 5, styne: 3,
+  munito: 34, runcloud: 26, briq: 22, orble: 19, lizard: 17, depot: 15, boat: 13, luxor: 12, celesto: 10, agents37: 8, instabox: 7, superserve: 5, styne: 3, avrea: 6, archil: 9,
 };
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 

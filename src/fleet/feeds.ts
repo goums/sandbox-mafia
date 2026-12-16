@@ -1,8 +1,8 @@
 export type FeedOrigin = "demo" | "seed" | "user" | "param" | "local";
 
-export interface FeedRef { id: string; label: string; url: string; origin: FeedOrigin; /** Poll faster than the feed's own interval (the built-in demo only) */ pollSeconds?: number }
+export interface FeedRef { id: string; label: string; /** Short tag for tight spaces (view tabs, safehouse prefixes) */ short: string; url: string; origin: FeedOrigin; /** Poll faster than the feed's own interval (the built-in demo only) */ pollSeconds?: number }
 
-export const DEMO_FEED: FeedRef = { id: "demo", label: "Demo feed", url: "demo:", origin: "demo", pollSeconds: 3.5 };
+export const DEMO_FEED: FeedRef = { id: "demo", label: "Demo feed", short: "DEMO", url: "demo:", origin: "demo", pollSeconds: 3.5 };
 export const LOCAL_PRODUCER_URL = "http://127.0.0.1:8787/feed.json";
 export const MAX_USER_FEEDS = 8;
 const STORE_KEY = "mafia-feeds";
@@ -23,14 +23,22 @@ export function normalizeFeedUrl(input: string): { url: string } | { error: stri
   return { url: u.toString() };
 }
 
-export function feedRef(url: string, origin: FeedOrigin): FeedRef {
+/** The last word of a label, upper-cased: "ci-router staging" -> "STAGING". */
+export const shortOf = (label: string) => (label.trim().split(/\s+/).pop() ?? label).toUpperCase().slice(0, 8);
+
+export function feedRef(url: string, origin: FeedOrigin, label?: string): FeedRef {
   const u = new URL(url);
-  return { id: `${origin}-${hash(url)}`, label: u.host, url, origin };
+  const name = label?.trim() ? label.trim().slice(0, 32) : u.host;
+  return { id: `${origin}-${hash(url)}`, label: name, short: label?.trim() ? shortOf(name) : u.hostname.split(".")[0].toUpperCase().slice(0, 8) || "FEED", url, origin };
 }
 
-/** Feeds baked in at build time: VITE_MAFIA_FEEDS="https://a.example/feed.json,https://b.example/feed.json". */
+/** Feeds baked in at build time: VITE_MAFIA_FEEDS="ci-router staging=https://a.example/feed.json,ci-router prod=https://b.example/feed.json" (the label is optional). */
 export function seedFeeds(raw: string | undefined = import.meta.env?.VITE_MAFIA_FEEDS as string | undefined): FeedRef[] {
-  return (raw ?? "").split(",").map((x) => normalizeFeedUrl(x)).flatMap((r) => ("url" in r ? [feedRef(r.url, "seed")] : []));
+  return (raw ?? "").split(",").flatMap((entry) => {
+    const m = /^\s*([A-Za-z0-9 ._-]{1,32})=(https?:\/\/.*)$/.exec(entry);
+    const r = normalizeFeedUrl(m ? m[2] : entry);
+    return "url" in r ? [feedRef(r.url, "seed", m?.[1])] : [];
+  });
 }
 
 export function loadUserFeeds(storage: Pick<Storage, "getItem"> = localStorage): FeedRef[] {

@@ -15,6 +15,19 @@ function crown(b: Batch, x: number, y: number, z: number, id: ProviderId, p: Gan
       b.box(cx, y + height / 2, z, 1.15, height, 1.39, primary);
       b.box(cx, y + height / 2, z + .77, .36, height, .22, neon, 1.9);
       b.solid("cone", cx, y + height + .8, z, 1.6, 1.9, 1.6, secondary, 1.66);
+    } else if (id === "archil") {
+      b.box(cx, y + 1.93, z, 2.12, 3.86, 2.02, p.dark);
+      for (let i = 0; i < 3; i++) {
+        const cy = y + .65 + 1.26 * i;
+        b.box(cx, cy, z + 1.03, 1.86, 1.08, .18, primary);
+        b.box(cx, cy, z + 1.17, .84, .21, .12, secondary, 1.7);
+      }
+      b.box(cx, y + 3.91, z, 2.26, .16, 2.17, neon, 1.72);
+    } else if (id === "avrea") {
+      b.solid("disc", cx, y + 1.04, z, 2.64, 2.09, 2.64, secondary);
+      b.solid("disc", cx, y + 2.11, z, 2.81, .27, 2.81, neon, 1.82);
+      b.solid("gem", cx, y + 2.35, z, 3.02, 2.84, 3.02, primary);
+      b.solid("gem", cx, y + 3.92, z, .56, .64, .56, neon, 2.5);
     } else if (id === "munito" || id === "orble" || id === "briq") {
       for (let i = 0; i < 3; i++) {
         b.box(cx, y + .69 + i * 1.43, z - i * .39, 1.58, 1.31, 1.5, primary);

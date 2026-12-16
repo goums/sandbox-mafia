@@ -1,8 +1,11 @@
 import type { CityLayout, Lot, TurfId } from "../layout";
-import { GANG_IDS } from "../types";
+import { GANG_IDS, type ProviderId } from "../types";
 
 /** Zero is unowned scenery. */
-export const district = (id: TurfId) => id === "free" ? 14 : id === "plaza" ? 0 : 1 + GANG_IDS.indexOf(id);
+const districts: TurfId[] = [...GANG_IDS, "free", "plaza", "park"];
+export const DISTRICT_COUNT = districts.length + 1;
+export const district = (id: TurfId) => 1 + districts.indexOf(id);
+export const isGang = (id: TurfId): id is ProviderId => id !== "free" && id !== "plaza" && id !== "park";
 
 /** One GPU state vector per gang plot: ownership, warehouse, project and HQ tier. */
 export const parcel = (lot: Lot) => (district(lot.turf) - 1) * 9 + lot.slot + 1;
@@ -26,7 +29,7 @@ export class Growth {
 
   set(layout: CityLayout) {
     for (const turf of layout.turfs) {
-      if (turf.id === "free" || turf.id === "plaza") continue;
+      if (!isGang(turf.id)) continue;
       for (const lot of turf.lots) {
         const id = parcel(lot), i = 4 * id;
         const claimed = Number(lot.kind === "claimed"), house = Number(lot.kind === "safehouse");

@@ -22,7 +22,7 @@ export interface GangBase {
 
 const g = (b: GangBase) => b;
 
-/** Names, mottos and colours of the 13 gangs. All original; colours follow each provider's real brand palette. */
+/** Names, mottos and colours of the 15 gangs. All original; colours follow each provider's real brand palette. */
 export const GANG_BASE: Record<ProviderId, GangBase> = {
   boat: g({ id: "boat", provider: "Boat", name: "Dockside Dons", tag: "BOAT", motto: "Nobody leaves the harbor.", boss: "Don Carmine \"Anchors\" Vella", member: "Longshoreman", hq: "The Sunken Anchor", palette: { primary: "#263FA9", secondary: "#E8EEFF", neon: "#5B7CFF", dark: "#0A1030" } }),
   munito: g({ id: "munito", provider: "Munito", name: "Cube Cartel", tag: "MUNITO", motto: "What happens in the cube stays in the cube.", boss: "Madame Violetta", member: "Cubist", hq: "The Violet Vault", palette: { primary: "#702CF6", secondary: "#D7FA4A", neon: "#A17BFF", dark: "#170833" } }),
@@ -37,4 +37,6 @@ export const GANG_BASE: Record<ProviderId, GangBase> = {
   orble: g({ id: "orble", provider: "Orble", name: "Purple Boxers", tag: "ORBLE", motto: "Box 'em in.", boss: "Bruno \"The Crate\" Boxi", member: "Boxer", hq: "The Padded Cell Gym", palette: { primary: "#5B3FD9", secondary: "#FBFAF7", neon: "#9279FF", dark: "#150C38" } }),
   depot: g({ id: "depot", provider: "Depot", name: "Freightline Firm", tag: "DEPOT", motto: "Delivery guaranteed. Or else.", boss: "Don Vittorio \"Rails\" Depotti", member: "Teamster", hq: "The Last Mile Depot", palette: { primary: "#00AAFF", secondary: "#A033FF", neon: "#55C8FF", dark: "#04182B" } }),
   styne: g({ id: "styne", provider: "Styne", name: "Apricot Accountants", tag: "STYNE", motto: "We cook the books. Gently.", boss: "Signor Albicocca", member: "Bookkeeper", hq: "The Ledger & Co.", palette: { primary: "#D9A07A", secondary: "#D5C8A7", neon: "#FFC9A0", dark: "#241810" } }),
+  avrea: g({ id: "avrea", provider: "Avrea", name: "Capybara Cosa Nostra", tag: "AVREA", motto: "Nobody sweats in the hot springs.", boss: "Don Nino \"No Rush\" Bagni", member: "Capy", hq: "The Slow Soak Social Club", palette: { primary: "#D88D26", secondary: "#5D3B20", neon: "#FFB84D", dark: "#2A1A0C" } }),
+  archil: g({ id: "archil", provider: "Archil", name: "Filing Cabinet Firm", tag: "ARCHIL", motto: "We keep receipts.", boss: "Donna Dot \"Two Copies\" Carboni", member: "File Clerk", hq: "The Alibi Archive", palette: { primary: "#E2625A", secondary: "#FFF4EF", neon: "#F4A59B", dark: "#1E1918" } }),
 };

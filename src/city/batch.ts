@@ -5,16 +5,16 @@ import {
   type BufferGeometry, type Material, type Texture,
 } from "three";
 import { emblemAtlas } from "../gangs/emblemTexture";
-import type { ProviderId } from "../types";
+import { GANG_IDS, type ProviderId } from "../types";
 import type { Lot } from "../layout";
 import { halo, paint, Sheet, type Tile } from "./textures";
-import { Growth, growVertex, Layer, PARCEL_COUNT, parcel } from "./growth";
+import { DISTRICT_COUNT, Growth, growVertex, Layer, PARCEL_COUNT, parcel } from "./growth";
 export { district } from "./growth";
 
 /** All city animation controls live in these shared uniforms. */
 export class CityArt {
   readonly shops = new Sheet(5, 21);
-  readonly projects = new Sheet(6, 18);
+  readonly projects = new Sheet(6, Math.ceil(GANG_IDS.length * 8 / 6));
   readonly growth = new Growth();
   readonly glow = halo(false);
   readonly wet = halo(true);
@@ -25,7 +25,7 @@ export class CityArt {
     c.fillStyle = g; c.fillRect(0, 0, 64, 64);
   });
   readonly time = { value: 0 };
-  readonly status = { value: new Float32Array(16) };
+  readonly status = { value: new Float32Array(DISTRICT_COUNT) };
   readonly selected = { value: -1 };
 
   dispose() {
@@ -44,7 +44,7 @@ attribute vec4 parcelData;
 attribute vec4 cityTile;
 uniform vec4 plots[${PARCEL_COUNT}];
 uniform float cityTime;
-uniform float cityStatus[16];
+uniform float cityStatus[${DISTRICT_COUNT}];
 uniform float citySelected;
 `;
 
@@ -103,7 +103,7 @@ if (fx == ${Effect.Sweep}.0 || fx == ${Effect.Lighthouse}.0) {
 ${growVertex}
 `;
 
-type Shape = "box" | "disc" | "cone" | "gem" | "ring" | "plane";
+type Shape = "box" | "strut" | "disc" | "cone" | "gem" | "ring" | "plane";
 type Finish = "matte" | "lit" | "shops" | "projects" | "glow" | "wet" | "shade" | "emblems" | "beam";
 type Pigment = string | Color;
 type Piece = { matrix: Matrix4; color: Color; area: number; effect: Effect; tile: Tile; plot: Tile; neighbor: number };
@@ -111,11 +111,20 @@ type Pack = { shape: Shape; finish: Finish; parts: Piece[] };
 const full: Tile = [0, 0, 1, 1];
 const up = new Vector3(0, 1, 0);
 
+function omitUnderside(geo: BoxGeometry | CylinderGeometry) {
+  const normal = geo.getAttribute("normal");
+  const indices = Array.from(geo.index!.array).filter(i => normal.getY(i) > -.999);
+  geo.clearGroups();
+  geo.setIndex(indices);
+  return geo;
+}
+
 function geometry(shape: Shape): BufferGeometry {
   switch (shape) {
-    case "box": return new BoxGeometry();
-    case "disc": return new CylinderGeometry(.5, .5, 1, 10);
-    case "cone": return new CylinderGeometry(.04, .5, 1, 8);
+    case "box": return omitUnderside(new BoxGeometry());
+    case "strut": return new BoxGeometry();
+    case "disc": return omitUnderside(new CylinderGeometry(.5, .5, 1, 10));
+    case "cone": return omitUnderside(new CylinderGeometry(.04, .5, 1, 8));
     case "gem": return new IcosahedronGeometry(.5);
     case "ring": return new TorusGeometry(.48, .02, 5, 32);
     case "plane": return new PlaneGeometry();
@@ -195,7 +204,7 @@ export class Batch {
     this.axis.set(x2 - x, y2 - y, z2 - z);
     this.place((x + x2) / 2, (y + y2) / 2, (z + z2) / 2, size, this.axis.length(), size, 0);
     this.obj.quaternion.setFromUnitVectors(up, this.axis.normalize());
-    this.add("box", power ? "lit" : "matte", color, power || 1, Effect.None);
+    this.add("strut", power ? "lit" : "matte", color, power || 1, Effect.None);
   }
 
   face(x: number, y: number, z: number, w: number, h: number, tile: Tile | undefined, power = 1, pitch = 0, yaw = 0, effect = Effect.None, finish: Finish = "shops", color: Pigment = "#ffffff") {

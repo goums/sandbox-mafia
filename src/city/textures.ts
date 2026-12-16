@@ -26,21 +26,24 @@ export type Tile = [number, number, number, number];
 /** One sheet for permanent shop fronts and one reusable sheet for project signs. */
 export class Sheet {
   private slots = new Map<string, { rect: Tile; key: string; index: number }>();
+  private next = 0;
   readonly map = paint(2048, 2048, () => {});
 
   constructor(private columns = 4, private rows = 16) {}
 
-  tile(key: string, draw: (c: CanvasRenderingContext2D) => void, slot = key): Tile {
+  tile(key: string, draw: (c: CanvasRenderingContext2D) => void, slot = key, span = 1): Tile {
     const hit = this.slots.get(slot);
     if (hit?.key === key) return hit.rect;
-    const i = hit?.index ?? this.slots.size;
-    if (i >= this.rows * this.columns) throw new Error("City sign sheet is full");
+    if (!hit && this.next % this.rows + span > this.rows) this.next += this.rows - this.next % this.rows;
+    const i = hit?.index ?? this.next;
+    if (i + span > this.rows * this.columns) throw new Error("City sign sheet is full");
+    if (!hit) this.next += span;
     const c = (this.map.image as HTMLCanvasElement).getContext("2d")!;
-    const w = Math.floor(2048 / this.columns), h = Math.floor(2048 / this.rows);
-    const x = i % this.columns * w, y = Math.floor(i / this.columns) * h;
-    c.save(); c.translate(x, y); c.scale(w / 512, h / 128);
-    c.beginPath(); c.rect(0, 0, 512, 128); c.clip();
-    c.clearRect(0, 0, 512, 128);
+    const w = Math.floor(2048 / this.columns), row = Math.floor(2048 / this.rows), h = row * span;
+    const x = Math.floor(i / this.rows) * w, y = i % this.rows * row;
+    c.save(); c.translate(x, y); c.scale(w / 512, row / 128);
+    c.beginPath(); c.rect(0, 0, 512, 128 * span); c.clip();
+    c.clearRect(0, 0, 512, 128 * span);
     draw(c); c.restore();
     const rect: Tile = [(x + 2) / 2048, 1 - (y + h - 2) / 2048, (w - 4) / 2048, (h - 4) / 2048];
     this.slots.set(slot, { rect, key, index: i }); this.map.needsUpdate = true;

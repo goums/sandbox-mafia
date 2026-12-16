@@ -1,8 +1,8 @@
 import { GANG_BASE } from "../gangs/defs";
-import type { CityLayout, Lot } from "../layout";
+import { LOT_COLS, type CityLayout, type Lot } from "../layout";
 import type { ProviderId } from "../types";
 import { Batch, district, Effect } from "./batch";
-import { Layer } from "./growth";
+import { isGang, Layer } from "./growth";
 import { aircon, ink, lip, mix, roofing, serviceRoof, steel, tank, tar, windows } from "./facades";
 import { headquarters } from "./headquarters";
 import { boatShed } from "./marina";
@@ -121,7 +121,7 @@ function house(b: Batch, lot: Lot, id: ProviderId) {
   const { x, z, row, col } = lot;
   const dir = id === "boat" ? -1 : 1;
   const { primary, neon, dark } = GANG_BASE[id].palette;
-  const seed = row * 16 + col, r = random(seed * 4357);
+  const seed = row * LOT_COLS + col, r = random(seed * 4357);
   const profile = (col * 3 + row * 7 + Math.floor(row / 2)) % 5;
   const height = profile === 0 ? 4.54 : 4.81 + r() * 2.19, w = 12.32 + r() * 1.36, cz = z - dir * 2.95;
   const front = z + dir * 1.6, roof = height + .23;
@@ -202,7 +202,7 @@ function warehouse(b: Batch, lot: Lot, tint: string, main: string, north: boolea
 export function blocks(b: Batch, layout: CityLayout) {
   for (const lot of layout.lots) {
     const id = lot.turf;
-    if (id === "plaza" || id === "free") continue;
+    if (!isGang(id)) continue;
     b.area = district(id);
     if (lot.kind === "hq") headquarters(b, lot, id);
     else {

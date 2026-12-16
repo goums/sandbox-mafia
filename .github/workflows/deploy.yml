@@ -24,7 +24,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_MAFIA_FEEDS: https://feed.stg.ci-router.com/feed.json
+          VITE_MAFIA_FEEDS: ci-router staging=https://feed.stg.ci-router.com/feed.json,ci-router prod=https://feed.ci-router.com/feed.json
       - uses: actions/configure-pages@v5
         with:
           enablement: true

@@ -1,6 +1,6 @@
 # Provider marks
 
-Checked **2026-12-16** for all 13 providers. The URLs below identify the original artwork, not a licence to redistribute it. The classification reflects what we found on the linked page: **allowed** for specified uses, **restricted** where there is an express limitation on marks, and **unclear** where no affirmative logo-use terms were found. For unclear entries the quotation is context, not permission.
+Checked **2026-12-16** for all 15 providers. The URLs below identify the original artwork, not a licence to redistribute it. The classification reflects what we found on the linked page: **allowed** for specified uses, **restricted** where there is an express limitation on marks, and **unclear** where no affirmative logo-use terms were found. For unclear entries the quotation is context, not permission.
 
 | Provider | Official image sources | Loading | Terms or brand guidance · classification · conditions |
 | --- | --- | --- | --- |
@@ -17,10 +17,14 @@ Checked **2026-12-16** for all 13 providers. The URLs below identify the origina
 | Orble | [Box mascot](https://orble.tech/logo.svg) | Vendored: [`public/logos/orble.svg`](public/logos/orble.svg) | [Brand page](https://orble.tech/brand) · **allowed** for reference. “Use the files as we provide them. You may make them larger or smaller, but don't change their shapes or colors.” Pocket Model, Inc. owns the name and logo. Do not imply sponsorship, use as our own branding, or continue use if asked to stop. |
 | Depot | [Site icon](https://depot.dev/favicon-light/favicon.svg) | Runtime: direct / local proxy | [Brand assets](https://depot.dev/about/brand-assets) · **unclear**. “In writing, “Depot” is always spelled with a capital “D”, except when referring to the depot CLI.” Co-branding has separate spacing rules; this is not a co-branding. |
 | Styne | [Icon](https://styne.ai/icon.svg), [versioned icon](https://styne.ai/icon.svg?icon.0-3-tzxrl6i6.svg) | Runtime: direct / local proxy | [Terms §1](https://styne.ai/terms) · **unclear**. “The Service is for business and professional use.” Dataset licences do not establish permission to reuse the logo. |
+| Avrea | [Capybara](https://avrea.com/favicon.svg), [touch icon](https://avrea.com/apple-touch-icon.png), [site icon](https://avrea.com/favicon.ico) | Runtime: direct DOM / local proxy; light plate | [Terms §19.13](https://avrea.com/terms) · **unclear**. “The Parties grant each other the right to identify the Customer as a user of the Service in marketing materials.” This consent is revocable and does not establish a third-party logo licence. |
+| Archil | [Icon](https://archil.com/icon.svg), [versioned icon](https://archil.com/icon.svg?icon.25kgqruito4pb.svg) | Runtime: direct DOM and WebGL / local proxy; dark plate | [Terms](https://archil.com/legal/terms) incorporating [Common Paper v2.1, Logo Rights](https://commonpaper.com/standards/cloud-service-agreement/2.1/) · **unclear**. “Provider may identify Customer and use Customer’s name and logo in marketing to identify Customer as a user of Provider’s products and services.” This grant is not reciprocal. |
 
 ## Policy
 
 Only Orble’s unmodified file is shipped. Other marks are fetched from the listed provider sites or their official asset hosts when the app runs. The hosted demo loads them directly; the local server can fetch them through its same-origin `/logo/<id>` endpoint. CORS determines whether a browser can read pixels, not whether anyone has granted trademark rights. Runtime loading is not a substitute for permission.
+
+Try the stable URL before a versioned one. With `Origin: https://goums.github.io`, Avrea’s transparent amber capybara has no `Access-Control-Allow-Origin` header, so hosted 3D surfaces use the initial. Both Archil URLs return the same white-on-charcoal SVG with `Access-Control-Allow-Origin: *`.
 
 The names and marks identify providers, not partners or sponsors. Scale uniformly on a neutral background; do not recolour, crop, stretch, or redraw a mark. If the image is unavailable, or cannot safely be used in a WebGL texture, show a plain text initial in the provider’s colour instead. The initial is not a logo.
 

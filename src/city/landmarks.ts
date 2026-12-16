@@ -1,5 +1,6 @@
 import type { CityLayout } from "../layout";
 import { Batch, district, Effect } from "./batch";
+import { park } from "./park";
 import { lamp } from "./streets";
 import { random } from "./textures";
 
@@ -261,9 +262,14 @@ function plaza(b: Batch, x: number, z: number) {
   }
 }
 
-/** The two centre districts deliberately break up the commercial grid. */
+/** The public districts break up the commercial grid. */
 export function landmarks(b: Batch, layout: CityLayout) {
   const yard = layout.turfOf("free").center, square = layout.turfOf("plaza").center;
+  const garden = layout.turfOf("park").center;
   junkyard(b, yard.x, yard.z);
+  b.area = district("plaza");
   plaza(b, square.x, square.z);
+  b.area = district("park");
+  park(b, garden.x, garden.z);
+  b.area = 0;
 }

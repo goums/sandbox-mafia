@@ -76,7 +76,7 @@ export function parseFeed(raw: unknown, tag: string): ParsedFeed {
     const kind: ZoneKind = ZONE_KINDS[int(k[i], 0, ZONE_KINDS.length - 1, "unit zone kind")];
     const started = int(a[i], 0, 1e9, "unit started"), stopped = int(e[i], 0, 1e9, "unit stopped");
     units.push({
-      id: `${provider}:${tag}.${rawId}`, provider, name: `sbx-${rawId.slice(0, 5)}`, state,
+      id: `${provider}:${tag}.${rawId}`, provider, feed: tag, name: `sbx-${rawId.slice(0, 5)}`, state,
       vcpu: int(c[i], 0, 100_000, "unit vcpu"), memGb: num(m[i], 0, 1e6, "unit memory"),
       project: zone === "unassigned" ? undefined : zone, projectSource: zone === "unassigned" ? undefined : kind,
       createdAt: started ? minuteIso(started) : undefined,

@@ -6,14 +6,18 @@ import { GANG_IDS, type Unit } from "../src/types";
 
 const unit = (id: string, provider: Unit["provider"], project?: string, state: Unit["state"] = "running"): Unit => ({ id, provider, name: id, state, project, vcpu: 2, memGb: 4 });
 
-test("every gang owns exactly one turf, in a 5x3 grid with a centre no-man's-land and a plaza", () => {
+test("every gang owns exactly one turf, in a 6x3 grid with a central no-man's-land, a plaza and a park", () => {
   const layout = computeCityLayout([]);
-  assert.equal(layout.turfs.length, 15);
+  assert.equal(GANG_IDS.length, 15);
+  assert.equal(layout.turfs.length, 18);
   for (const id of GANG_IDS) assert.ok(layout.turfOf(id), id);
   assert.equal(CELL_MAP[1][2], "free");
-  assert.equal(new Set(CELL_MAP.flat()).size, 15);
-  assert.equal(layout.lots.length, 135);
-  assert.equal(layout.streets.nodes.length, 16 * 10);
+  assert.equal(CELL_MAP[1][3], "park");
+  assert.equal(new Set(CELL_MAP.flat()).size, 18);
+  assert.equal(layout.lots.length, 162);
+  assert.equal(layout.streets.nodes.length, 19 * 10);
+  assert.deepEqual(layout.turfOf("park").houses, []);
+  assert.ok(layout.turfOf("park").lots.every((l) => l.kind === "plaza" && l.owned));
 });
 
 test("projects become safehouses inside their gang's turf; unassigned units go to the yard", () => {
@@ -32,7 +36,7 @@ test("projects become safehouses inside their gang's turf; unassigned units go t
 
 test("turfs grow with machine count: tier, owned lots and the empty storefront", () => {
   const empty = computeCityLayout([]);
-  for (const t of empty.turfs.filter((x) => x.id !== "plaza" && x.id !== "free")) {
+  for (const t of empty.turfs.filter((x) => x.id !== "plaza" && x.id !== "park" && x.id !== "free")) {
     assert.equal(t.tier, 0);
     assert.equal(t.lots.filter((l) => l.owned).length, 1);
     assert.equal(t.hq.kind, "hq");
@@ -135,4 +139,18 @@ test("street graph: lattice routes are connected and stay on the grid", () => {
   const node = streets.nodeAt(0, 0);
   assert.ok(Math.abs(streets.nodes[house.accessNode].x - house.lot.x) <= PITCH);
   void node;
+});
+
+test("streets never cross the park lawn: routes go around it", () => {
+  const layout = computeCityLayout([]);
+  const park = layout.turfOf("park").rect;
+  const inside = (n: { x: number; z: number }) => n.x > park.x0 + 1 && n.x < park.x1 - 1 && n.z > park.z0 + 1 && n.z < park.z1 - 1;
+  const s = layout.streets;
+  for (const n of s.nodes) assert.ok(!inside(n) || n.edges.length === 0, `node ${n.i},${n.j}`);
+  for (const [a, b] of [[s.nodeAt(10, 0), s.nodeAt(10, 9)], [s.nodeAt(9, 3), s.nodeAt(12, 6)], [s.nodeAt(11, 9), s.nodeAt(11, 0)], [s.nodeAt(0, 4), s.nodeAt(18, 4)]]) {
+    const route = s.route(a.id, b.id);
+    assert.equal(route[0].id, a.id); assert.equal(route[route.length - 1].id, b.id);
+    for (const n of route) assert.ok(!inside(n), `route ${a.i},${a.j} -> ${b.i},${b.j} crosses the park at ${n.i},${n.j}`);
+    for (let k = 1; k < route.length; k++) assert.ok(Math.abs(route[k].i - route[k - 1].i) + Math.abs(route[k].j - route[k - 1].j) === 1);
+  }
 });

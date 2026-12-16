@@ -1,7 +1,7 @@
-/** The 13 ci-router providers, in the feed's canonical order. Each one is a gang. */
+/** The 15 ci-router providers, in the feed's canonical order. Each one is a gang. */
 const PROVIDERS = [
   "boat", "munito", "briq", "instabox", "luxor", "agents37", "runcloud",
-  "lizard", "celesto", "superserve", "orble", "depot", "styne",
+  "lizard", "celesto", "superserve", "orble", "depot", "styne", "avrea", "archil",
 ] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 export const GANG_IDS: ProviderId[] = [...PROVIDERS];
@@ -29,6 +29,8 @@ export interface Unit {
   projectSource?: ZoneKind;
   createdAt?: string;
   stoppedAt?: string;
+  /** Id of the feed this unit came from */
+  feed?: string;
 }
 
 export type FeedProviderStatus = "ok" | "auth" | "error" | "disabled";

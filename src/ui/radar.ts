@@ -29,10 +29,11 @@ export function createRadar(canvas: HTMLCanvasElement, rig: CameraRig, flyTo: (x
     ctx.clearRect(0, 0, W, H);
     for (const t of layout.turfs) {
       const a = toPx(t.rect.x0, t.rect.z0), b = toPx(t.rect.x1, t.rect.z1);
-      const c = t.id === "free" ? "#8a86a8" : t.id === "plaza" ? "#ffd166" : GANG_BASE[t.id].palette.primary;
-      ctx.fillStyle = c + (t.id === "plaza" ? "22" : "55"); ctx.fillRect(a.x + 1, a.y + 1, b.x - a.x - 2, b.y - a.y - 2);
+      const civic = t.id === "plaza" || t.id === "park";
+      const c = t.id === "free" ? "#8a86a8" : t.id === "plaza" ? "#ffd166" : t.id === "park" ? "#3dd68c" : GANG_BASE[t.id].palette.primary;
+      ctx.fillStyle = c + (civic ? "22" : "55"); ctx.fillRect(a.x + 1, a.y + 1, b.x - a.x - 2, b.y - a.y - 2);
       ctx.strokeStyle = c + "cc"; ctx.lineWidth = 1; ctx.strokeRect(a.x + 1.5, a.y + 1.5, b.x - a.x - 3, b.y - a.y - 3);
-      if (t.id !== "plaza" && t.id !== "free") { ctx.fillStyle = "#fff"; ctx.font = "700 8px system-ui"; ctx.textAlign = "center"; ctx.fillText(GANG_BASE[t.id].tag, (a.x + b.x) / 2, a.y + 10); }
+      if (t.id !== "plaza" && t.id !== "park" && t.id !== "free") { ctx.fillStyle = "#fff"; ctx.font = "700 8px system-ui"; ctx.textAlign = "center"; ctx.fillText(GANG_BASE[t.id].tag, (a.x + b.x) / 2, a.y + 10); }
     }
     for (const u of units) {
       const p = pos(u.id); if (!p) continue;

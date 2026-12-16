@@ -1,8 +1,11 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { BufferGeometry, Color, Scene, ShaderMaterial } from "three";
+import { emblemAtlas } from "../src/gangs/emblemTexture";
 import { computeCityLayout, type CityLayout } from "../src/layout";
 import { GANG_IDS, type Unit, type UnitState } from "../src/types";
 import { arrangeYard, Driver } from "../src/units/motion";
+import { ModelBatch } from "../src/units/paint";
 import { isShutdown, Shutdowns } from "../src/units/shutdown";
 
 const unit = (id: string, state: UnitState, project: string | undefined = "project"): Unit => ({
@@ -21,6 +24,25 @@ function atSlot(d: Driver) {
   assert.equal(d.position.x, d.slot.x);
   assert.equal(d.position.z, d.slot.z);
 }
+
+test("every gang gets distinct body and trim colours and its own decal in a shared batch", () => {
+  const fleet = GANG_IDS.map(provider => ({ ...unit(provider, "running"), provider }));
+  const layout = computeCityLayout(fleet);
+  const geometry = new BufferGeometry(), material = new ShaderMaterial();
+  const batch = new ModelBatch(new Scene(), geometry, material, fleet.length);
+  const color = (name: string, i: number) => new Color().fromBufferAttribute(geometry.getAttribute(name), i).getHexString();
+  const decals = geometry.getAttribute("decal").array;
+  const pairs = new Set<string>();
+  for (const [i, u] of fleet.entries()) {
+    batch.put(spawn(u, layout), 0, 0, 0, 0, true, 0);
+    const pair = `${color("primary", i)}:${color("secondary", i)}`;
+    assert.ok(!pairs.has(pair), u.provider);
+    pairs.add(pair);
+    assert.deepEqual(Array.from(decals.slice(i * 4, i * 4 + 4)), emblemAtlas().uv(u.provider));
+  }
+  batch.dispose();
+  material.dispose();
+});
 
 test("patrol loops stay in their own turf's street lanes, including corner lots", () => {
   const fleet = GANG_IDS.filter(id => id !== "boat").flatMap(provider => Array.from({ length: 8 }, (_, n) => ({
@@ -107,10 +129,11 @@ test("freelancers roam in the open yard; stopped units fade in place", () => {
   const d = spawn(u, layout);
   arrangeYard([d], 0);
   assert.equal(d.mode, "yard");
+  const center = layout.turfOf("free").center;
   const start = d.position.clone();
   let span = 0;
   for (let i = 0; i < 80; i++) {
-    assert.ok(Math.abs(d.position.x) < 23 && Math.abs(d.position.z) <= 18);
+    assert.ok(Math.abs(d.position.x - center.x) < 23 && Math.abs(d.position.z - center.z) <= 18);
     span = Math.max(span, d.position.distanceTo(start));
     advance(d, 0.5);
   }

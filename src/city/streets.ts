@@ -2,15 +2,17 @@ import { Color, Mesh, MeshStandardMaterial, PlaneGeometry } from "three";
 import { GANG_BASE } from "../gangs/defs";
 import type { CityLayout, Lot, Turf } from "../layout";
 import { Batch, district, Effect } from "./batch";
-import { Layer } from "./growth";
+import { isGang, Layer } from "./growth";
+import { mint } from "./park";
 import { asphalt, random } from "./textures";
 
 const iron = "#354055", curb = "#586077";
+export const backdropMargin = 832;
 
 /** One shared reflective street surface; the harbour starts beyond the seawall. */
 export function roadway(layout: CityLayout) {
-  const { x1, z1 } = layout.bounds;
-  const w = x1 * 2 + 440, d = z1 * 2 + 240;
+  const { x0, x1, z0, z1 } = layout.bounds;
+  const w = x1 - x0 + 2 * backdropMargin, d = z1 - z0 + backdropMargin;
   const map = asphalt();
   map.repeat.set(w / 16, d / 16);
   const m = new MeshStandardMaterial({ map, roughness: .29, metalness: .19, bumpMap: map, bumpScale: .09, envMapIntensity: .47 });
@@ -136,9 +138,10 @@ function border(b: Batch, turf: Turf, tint: string) {
   }
 }
 
-function territory(b: Batch, turf: Turf, tint: string) {
-  if (turf.id === "free" || turf.id === "plaza") return;
+function territory(b: Batch, turf: Turf) {
+  if (!isGang(turf.id)) return;
   const family = GANG_BASE[turf.id];
+  const tint = family.palette.neon;
   const sign = b.art.shops.marquee(family.provider, family.name, tint);
   b.area = district(turf.id);
   for (const lot of turf.lots) {
@@ -180,25 +183,28 @@ function territory(b: Batch, turf: Turf, tint: string) {
 /** Lattice, carriageways, pavement, signals and the gang boundaries. */
 export function streets(b: Batch, layout: CityLayout) {
   const r = random(1201);
+  const open = [layout.turfOf("free").rect, layout.turfOf("park").rect];
+  const pedestrian = (x: number, z: number) => open.some(rect => x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1);
+  const half = layout.pitch / 2;
   for (const n of layout.streets.nodes) {
     const { x, z, i, j } = n;
-    const quay = j === 0 && x + layout.pitch / 2 > layout.harbor.rect.x0 && x + layout.pitch / 2 < layout.harbor.rect.x1;
-    if (i < layout.cols && !quay && !(i >= 6 && i <= 8 && (j === 4 || j === 5))) {
-      lane(b, x + 11, z, true, j % 3 === 0, (i + j) % 2 === 0);
+    const quay = j === 0 && x + half > layout.harbor.rect.x0 && x + half < layout.harbor.rect.x1;
+    if (i < layout.cols && !quay && !pedestrian(x + half, z)) {
+      lane(b, x + half, z, true, j % 3 === 0, (i + j) % 2 === 0);
     }
-    if (j < layout.rows && !((i === 7 || i === 8) && j >= 3 && j <= 5)) {
-      lane(b, x, z + 11, false, i % 3 === 0, (i + j) % 2 !== 0);
+    if (j < layout.rows && !pedestrian(x, z + half)) {
+      lane(b, x, z + half, false, i % 3 === 0, (i + j) % 2 !== 0);
     }
     if (r() < .56) b.pool(x + r(), .024, z, 4, 8, "#6b9cd4", .13, "wet");
   }
   for (const turf of layout.turfs) {
-    const tint = turf.id === "plaza" ? "#ff54a7" : turf.id === "free" ? "#ff932c" : "#66778a";
-    if (turf.id === "free" || turf.id === "plaza") {
+    const tint = turf.id === "plaza" ? "#ff54a7" : turf.id === "free" ? "#ff932c" : turf.id === "park" ? mint : "#66778a";
+    if (!isGang(turf.id)) {
       b.area = district(turf.id);
       border(b, turf, tint);
       b.area = 0;
-    } else territory(b, turf, GANG_BASE[turf.id].palette.neon);
-    if (turf.id === "free") continue;
+    } else territory(b, turf);
+    if (turf.id === "free" || turf.id === "park") continue;
     for (const lot of turf.lots) {
       sidewalk(b, lot, tint);
       furniture(b, lot, tint);

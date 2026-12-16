@@ -626,4 +626,98 @@ export const VOICES: Record<ProviderId, GangVoice> = {
       ],
     },
   },
+  avrea: {
+    pitch: 0.81, rate: 0.82, prefer: ["Rishi", "Davis"],
+    lines: {
+      ready: [
+        "A favor? Sure. Hop in, the water's lovely.",
+        "You want a runner? Don't let the face fool ya.",
+        "I'm all ears, boss. Little round ones.",
+        "Pick a branch. I'll meet you under it.",
+      ],
+      working: [
+        "The tests are runnin'. I'm floatin'.",
+        "Warm cache, warm bath. That's the business.",
+        "Forked the job. My cousin's doin' the other half.",
+        "Green checks all the way down the river.",
+      ],
+      deploying: [
+        "Startin' your machine. Hold my orange.",
+        "Just slidin' off the bank, nice and easy.",
+        "Tell Nino I'm comin'. He knows how fast.",
+        "Got the whole branch in the back seat.",
+      ],
+      sleeping: [
+        "Hit pause right there. Chin above water.",
+        "That's my nose stickin' out of the steam.",
+        "Save my spot. The duck knows which one.",
+        "Wake me when the orange rolls off my head.",
+      ],
+      busted: [
+        "They got me for loiterin'. Fair enough.",
+        "Red build, boss. Take a breath with me.",
+        "Officer, these are my eyes wide open.",
+        "The whole family got pinched in one hot tub.",
+      ],
+      retired: [
+        "I took a pension. Mostly melons.",
+        "No more runs. I got a nice stretch of river.",
+        "I'm the duck's landlord now.",
+        "Gave the kid my keys and my good towel.",
+      ],
+      annoyed: [
+        "You're makin' ripples, pal.",
+        "That's twice I've opened the same eye.",
+        "You in a hurry? Sounds awful.",
+        "One more tap and I'm gettin' out. Eventually.",
+      ],
+    },
+  },
+  archil: {
+    pitch: 1.02, rate: 1.08, prefer: ["Fiona", "Aria"],
+    lines: {
+      ready: [
+        "Real name or alias? I've got tabs for both.",
+        "You need an alibi? What date?",
+        "Top drawer, boss. Right between favors and felonies.",
+        "Take a number. Dot's got number one.",
+      ],
+      working: [
+        "Hot files up front. Cold cases downstairs.",
+        "Every favor goes on disk. Even the little ones.",
+        "I'm cross-referencin' the cousins.",
+        "Your agent writes it. I make it stick.",
+      ],
+      deploying: [
+        "Pulling your file. Same disk, new wheels.",
+        "Fresh machine. I can still smell the toner.",
+        "Opening a drawer in the family name.",
+        "Found your checkpoint. Picking up right there.",
+      ],
+      sleeping: [
+        "Office closed. Your files live here.",
+        "The disk stays. The clerk gets a lunch hour.",
+        "I'm in the bottom drawer under quilts.",
+        "Stamp me on hold, not returned to sender.",
+      ],
+      busted: [
+        "They got a warrant. I got a copy.",
+        "My record's clean. They pulled the wrong folder.",
+        "Somebody filed the alibi under fiction.",
+        "Bad news, boss. The disk remembers everything.",
+      ],
+      retired: [
+        "I filed my last favor.",
+        "Moved to cold storage. Lovely in the summer.",
+        "They put a little brass plaque on my drawer.",
+        "My replacement's a kid with a rubber stamp.",
+      ],
+      annoyed: [
+        "Duplicate request. Denied.",
+        "You keep this up, you'll need your own cabinet.",
+        "I heard you. So did the stenographer.",
+        "Take it up with complaints. That's me, too.",
+      ],
+    },
+  },
 };

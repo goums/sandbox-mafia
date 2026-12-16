@@ -6,7 +6,7 @@ import { parkedInfo } from "../parked";
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** The selection "rap sheet": a police-file card for one sandbox. */
-export function renderRap(el: HTMLElement, u: Unit, onClose: () => void, onFocus: () => void, parkedMinutes = 30) {
+export function renderRap(el: HTMLElement, u: Unit, onClose: () => void, onFocus: () => void, parkedMinutes = 30, feedLabel?: string) {
   const g = GANGS[u.provider];
   const ride = u.provider === "boat" ? { ...rideOf(u), name: (["Dinghy", "Speedboat", "Cabin cruiser", "Workboat", "Motor yacht", "Superyacht"])[rideOf(u).tier] } : rideOf(u);
   const heat = heatOf(u);
@@ -25,6 +25,7 @@ export function renderRap(el: HTMLElement, u: Unit, onClose: () => void, onFocus
       <dt>Safehouse</dt><dd>${esc(u.project?.trim() || "Freelancer (no turf)")}${u.projectSource && u.projectSource !== "none" ? ` <span class="mono">(${esc(u.projectSource)})</span>` : ""}</dd>
       <dt>${u.provider === "boat" ? "Boat" : "Ride"}</dt><dd>${ride.name} · ${u.vcpu || "?"} vCPU · ${u.memGb || "?"} GB</dd>
       <dt>On the streets</dt><dd>${sinceOf(u.createdAt)}</dd>
+      ${feedLabel ? `<dt>Feed</dt><dd>${esc(feedLabel)}</dd>` : ""}
       <dt>Boss</dt><dd>${esc(g.boss)}</dd>
       <dt>Alias</dt><dd class="mono">${esc(u.name)}</dd>
     </dl>

@@ -4,11 +4,12 @@ import {
 import type { CityLayout, Harbor } from "../layout";
 import { Batch, type CityArt, Effect } from "./batch";
 import { marina } from "./marina";
+import { backdropMargin } from "./streets";
 import { random } from "./textures";
 
 const girder = "#42495f", dark = "#171b32", gold = "#ffc574";
 
-function bay(art: CityArt, shore: number) {
+function bay(art: CityArt, layout: CityLayout) {
   const material = new MeshBasicMaterial({ color: 0xffffff });
   material.onBeforeCompile = shader => {
     shader.uniforms.cityTime = art.time;
@@ -33,32 +34,35 @@ function bay(art: CityArt, shore: number) {
         + vec3(.013,.037,.055) * wake * chop;
     `);
   };
-  const mesh = new Mesh(new PlaneGeometry(1280, 830), material);
-  mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, 0, shore - 415);
+  const width = layout.bounds.x1 - layout.bounds.x0 + 2 * backdropMargin;
+  const mesh = new Mesh(new PlaneGeometry(width, backdropMargin), material);
+  mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, 0, layout.harbor.shoreZ - backdropMargin / 2);
   return mesh;
 }
 
-function docks(b: Batch, harbor: Harbor) {
+function docks(b: Batch, harbor: Harbor, halfWidth: number) {
   const r = random(943);
   const { rect, shoreZ } = harbor, shore = shoreZ - 10;
+  const end = halfWidth + 12.5, outer = end + 143;
   for (const s of [-1, 1]) {
     const edge = s < 0 ? rect.x0 : rect.x1;
-    const w = 320 - s * edge, cx = edge + s * w / 2;
+    const w = outer - s * edge, cx = edge + s * w / 2;
     b.box(cx, -.39, shore + .57, w, 1.25, 1.19, girder);
     b.box(cx, -.13, shore + 5, w, .34, 10.03, "#283144");
     b.box(cx, -.32, shore - 135, w, 1.5, 170, dark);
     b.box(cx, .47, shore - 50.5, w, .46, 1.13, girder);
     b.box(edge + s * .61, .55, shore - 135, .95, .63, 170, girder);
     for (let k = 0; k < 14; k++) b.box(edge + s * .81, 1.02, shore - 52 - 12 * k, .43, .42, .43, gold, 1.5);
+    b.box(s * (end + outer) / 2, -.32, shore - 25, outer - end, 1.28, 50.1, dark);
   }
-  for (const s of [-1, 1]) b.box(s * 237, -.32, shore - 25, 119, 1.28, 50.1, dark);
-  for (let i = -11; i <= 11; i++) {
+  const lights = Math.floor(end / 17.55);
+  for (let i = -lights; i <= lights; i++) {
     const x = i * 17.55;
     if (x > rect.x0 - 9 && x < rect.x1 + 9) continue;
     b.box(x + 5, .98, shore - 50.69, 1.08, .62, .72, gold, 1.2);
     b.box(x, .54, shore + .62, .55, 1.22, .55, girder);
     b.box(x, 1.21, shore + .62, .56, .31, .51, gold, 2.2);
-    if (Math.abs(i) % 3 !== 1 || Math.abs(i) >= 10) continue;
+    if (Math.abs(i) % 3 !== 1 || Math.abs(x) + 9 > end) continue;
     const length = 21 + r() * 13;
     b.box(x, .17, shore - length / 2, 5.3, .63, length, "#62464c");
     for (let k = 0; k < length; k += 2) b.box(x, .5, shore - k, 5.3, .056, .16, girder);
@@ -201,11 +205,11 @@ function traffic(art: CityArt, x: number, z: number, harbor: Harbor) {
 /** Water, ferry basin, elevated ring road and a layered skyline beyond the playable blocks. */
 export function harbor(b: Batch, layout: CityLayout) {
   const { x1, z1 } = layout.bounds;
-  docks(b, layout.harbor);
+  docks(b, layout.harbor, x1);
   marina(b, layout);
   skyline(b, layout);
   viaduct(b, x1 + 16, z1 + 16, layout.harbor);
-  const water = bay(b.art, layout.harbor.shoreZ), cars = traffic(b.art, x1 + 16, z1 + 16, layout.harbor);
+  const water = bay(b.art, layout), cars = traffic(b.art, x1 + 16, z1 + 16, layout.harbor);
   b.group.add(water, cars);
   return () => {
     cars.dispose(); cars.geometry.dispose(); cars.material.dispose();

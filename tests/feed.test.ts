@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { FeedError, parseFeed } from "../src/fleet/feed";
 import { DemoFleet } from "../src/fleet/demo";
 import { dedupeFeeds, feedRef, loadUserFeeds, normalizeFeedUrl, paramFeeds, saveUserFeeds, seedFeeds } from "../src/fleet/feeds";
-import { createFeedSource } from "../src/fleet/source";
+import { createFeedSource, mergeFeeds, type FeedStatus } from "../src/fleet/source";
 import { GANG_IDS } from "../src/types";
 
 const providers = (status = "ok") => GANG_IDS.map((id) => ({ id, status, live: 1, recent: 0, at: 29174400 }));
@@ -26,7 +26,7 @@ test("a valid v1 document becomes anonymous units", () => {
   assert.equal(f.units[0].createdAt, new Date(29174350 * 60_000).toISOString());
   assert.equal(f.units[1].createdAt, undefined);
   assert.equal(f.recentMinutes, 30);
-  assert.deepEqual(Object.keys(f.units[0]).sort(), ["createdAt", "id", "memGb", "name", "project", "projectSource", "provider", "state", "stoppedAt", "vcpu"]);
+  assert.deepEqual(Object.keys(f.units[0]).sort(), ["createdAt", "feed", "id", "memGb", "name", "project", "projectSource", "provider", "state", "stoppedAt", "vcpu"]);
 });
 
 test("feeds with the wrong shape are refused, never partly read", () => {
@@ -103,11 +103,11 @@ test("the source merges feeds, keeps the last good snapshot on errors, and drops
     return new Response(JSON.stringify(doc({ providers: providers(second ? "auth" : "ok") })), { headers: { "content-type": "application/json" } });
   }) as typeof fetch;
   try {
-    const updates: Array<ReturnType<typeof Object>> = [];
+    const updates: FeedStatus[][] = [];
     src.start((u) => updates.push(u));
     src.setFeeds([a, b]);
     await new Promise((r) => setTimeout(r, 50));
-    const last = () => updates[updates.length - 1] as { units: unknown[]; statuses: Record<string, string>; families: { ok: number }; feeds: Array<{ state: string; units: number }> };
+    const last = () => mergeFeeds(updates[updates.length - 1]);
     assert.equal(last().units.length, 6);
     assert.equal(last().statuses.munito, "active");
     assert.ok(last().feeds.every((f) => f.state === "ok"));
@@ -117,4 +117,33 @@ test("the source merges feeds, keeps the last good snapshot on errors, and drops
     assert.equal(last().units.length, 3);
     assert.equal(last().feeds.length, 1);
   } finally { src.stop(); globalThis.fetch = real; }
+});
+
+test("views: one feed at a time, or all merged with a feed prefix on the safehouses", () => {
+  const ref = (id: string, short: string) => ({ id, label: `ci-router ${short}`, short, url: `https://${id}.example/feed.json`, origin: "seed" as const });
+  const ok = (r: ReturnType<typeof ref>, p: string): FeedStatus => ({ ref: r, state: "ok", units: 3, at: 1, data: parseFeed(doc({ providers: providers(p) }), r.id) });
+  const stg = ok(ref("stg", "STAGING"), "ok"), prod = ok(ref("prod", "PROD"), "auth");
+  const all = mergeFeeds([stg, prod]);
+  assert.equal(all.units.length, 6);
+  assert.deepEqual([...new Set(all.units.filter((u) => u.project).map((u) => u.project))].sort(), ["PROD · production", "PROD · zone-3fa2c1", "STAGING · production", "STAGING · zone-3fa2c1"]);
+  const only = mergeFeeds([stg, prod], "prod");
+  assert.equal(only.units.length, 3);
+  assert.ok(only.units.every((u) => u.feed === "prod" && !u.project?.includes("·")));
+  assert.equal(only.statuses.munito, "error");
+  assert.equal(all.statuses.munito, "active");
+  const down: FeedStatus = { ref: ref("prod", "PROD"), state: "error", error: "no answer", units: 0 };
+  const late = mergeFeeds([stg, down]);
+  assert.equal(late.units.length, 3);
+  assert.ok(late.units.some((u) => u.project?.startsWith("STAGING · ")), "prefix is decided by how many feeds are configured, not by which answered");
+  assert.equal(mergeFeeds([stg, down], "prod").units.length, 0);
+});
+
+test("seed feeds accept a label, and the short tag is its last word", () => {
+  const seeds = seedFeeds("ci-router staging=https://feed.stg.ci-router.com/feed.json, ci-router prod=https://feed.ci-router.com/feed.json,https://plain.example");
+  assert.deepEqual(seeds.map((f) => [f.label, f.short, f.url]), [
+    ["ci-router staging", "STAGING", "https://feed.stg.ci-router.com/feed.json"],
+    ["ci-router prod", "PROD", "https://feed.ci-router.com/feed.json"],
+    ["plain.example", "PLAIN", "https://plain.example/feed.json"],
+  ]);
+  assert.equal(new Set(seeds.map((f) => f.id)).size, 3);
 });

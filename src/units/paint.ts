@@ -10,14 +10,21 @@ import type { Driver } from "./motion";
 
 const atlas = emblemAtlas(128);
 const liveries = new Map(GANG_IDS.map((id) => {
-  const { primary, secondary, neon } = GANG_BASE[id].palette;
-  return [id, { primary: new Color(primary), secondary: new Color(secondary), neon: new Color(neon), rect: atlas.uv(id) }];
+  const { primary, secondary, neon, dark } = GANG_BASE[id].palette;
+  const glow = new Color(neon);
+  const body = new Color(id === "archil" ? dark : primary);
+  const trim = new Color(id === "archil" ? primary : secondary);
+  const accent = id === "avrea" ? body.clone().offsetHSL(.022, -.375, .162) :
+    id === "archil" ? trim.clone().multiplyScalar(.24) : glow;
+  return [id, { body, trim, glow, accent, rect: atlas.uv(id) }];
 }));
 
 /** Scene-linear tint for light pools and selection highlights. */
-export function neon(id: ProviderId) { return liveries.get(id)!.neon; }
+export function neon(id: ProviderId) { return liveries.get(id)!.glow; }
 
 const pinstripes: Record<ProviderId, string> = {
+  avrea: "M8 38Q23 3 38 38Q23 27 8 38ZM62 38Q77 3 92 38Q77 27 62 38ZM0 40Q50 91 100 40V57Q50 114 0 57Z",
+  archil: "M4 96L50 4H73L27 96ZM68 32L83 4L96 96H74L71 73H47L57 53H69Z",
   boat: "M0 15L50 66L100 15V37L50 88L0 37Z",
   munito: "M13 0H29V100H13ZM57 37H80V72H57Z",
   briq: "M18 6H46V42H18ZM51 6H79V42H51ZM32 52H62V92H32Z",
@@ -35,13 +42,15 @@ const pinstripes: Record<ProviderId, string> = {
 
 function hoodAtlas() {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
+  canvas.width = atlas.texture.image.width;
+  canvas.height = atlas.texture.image.height;
   const ctx = canvas.getContext("2d")!;
   for (const id of GANG_IDS) {
-    const [u, , , v] = liveries.get(id)!.rect;
-    ctx.setTransform(1.24, 0, 0, 1.24, u * 512 + 2, (1 - v) * 512 + 2);
+    const { rect: [u, , right, v], accent } = liveries.get(id)!;
+    const scale = ((right - u) * canvas.width - 4) / 100;
+    ctx.setTransform(scale, 0, 0, scale, u * canvas.width + 2, (1 - v) * canvas.height + 2);
     const colors = GANG_BASE[id].palette;
-    ctx.fillStyle = colors.dark;
+    ctx.fillStyle = id === "avrea" ? accent.getStyle() : colors.dark;
     ctx.fillRect(0, 0, 100, 100);
     ctx.fillStyle = id === "instabox" || id === "runcloud" || id === "superserve" ? colors.neon : colors.secondary;
     ctx.fill(new Path2D(pinstripes[id]));
@@ -176,10 +185,10 @@ export class ModelBatch {
     const u = Math.cos(roll), v = Math.sin(roll);
     this.transform.set(c*u,-c*v,s,x, scale*v,scale*u,0,y, -s*u,s*v,c,z, 0,0,0,1);
     this.mesh.setMatrixAt(i, this.transform);
-    const { primary, secondary, neon, rect } = liveries.get(d.unit.provider)!;
-    this.primary.setXYZ(i, primary.r, primary.g, primary.b);
-    this.secondary.setXYZ(i, secondary.r, secondary.g, secondary.b);
-    this.neon.setXYZ(i, neon.r, neon.g, neon.b);
+    const { body, trim, accent, rect } = liveries.get(d.unit.provider)!;
+    this.primary.setXYZ(i, body.r, body.g, body.b);
+    this.secondary.setXYZ(i, trim.r, trim.g, trim.b);
+    this.neon.setXYZ(i, accent.r, accent.g, accent.b);
     if (d.boat && d.parked && c < 0) this.decal.setXYZW(i, rect[2], rect[3], rect[0], rect[1]);
     else this.decal.setXYZW(i, rect[0], rect[1], rect[2], rect[3]);
     const stopped = !lights && d.unit.state === "stopped" && !d.action;

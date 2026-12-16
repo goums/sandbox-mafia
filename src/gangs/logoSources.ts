@@ -33,4 +33,6 @@ export const LOGO_SOURCES: Record<ProviderId, LogoSource> = {
   orble: { id: "orble", name: "Orble", urls: ["https://orble.tech/logo.svg"], plate: "dark", vendored: true, corsOk: false },
   depot: { id: "depot", name: "Depot", urls: ["https://depot.dev/favicon-light/favicon.svg"], plate: "light", vendored: false, corsOk: false },
   styne: { id: "styne", name: "Styne", urls: ["https://styne.ai/icon.svg", "https://styne.ai/icon.svg?icon.0-3-tzxrl6i6.svg"], plate: "light", vendored: false, corsOk: false },
+  avrea: { id: "avrea", name: "Avrea", urls: ["https://avrea.com/favicon.svg", "https://avrea.com/apple-touch-icon.png", "https://avrea.com/favicon.ico"], plate: "light", vendored: false, corsOk: false },
+  archil: { id: "archil", name: "Archil", urls: ["https://archil.com/icon.svg", "https://archil.com/icon.svg?icon.25kgqruito4pb.svg"], plate: "dark", vendored: false, corsOk: true },
 };

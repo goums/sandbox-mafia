@@ -6,10 +6,10 @@ import { GANG_IDS, type Unit } from "../src/types";
 
 const u = (id: string, provider: Unit["provider"], state: Unit["state"], vcpu?: number): Unit => ({ id, provider, name: id, state, vcpu: vcpu ?? 0, memGb: 0 });
 
-test("every gang is ranked, even with no units, and ranks are 1..13", () => {
+test("every gang is ranked, even with no units, and ranks are 1..15", () => {
   const s = computeGangScores([]);
-  assert.equal(s.length, 13);
-  assert.deepEqual(s.map((x) => x.rank), Array.from({ length: 13 }, (_, i) => i + 1));
+  assert.equal(s.length, 15);
+  assert.deepEqual(s.map((x) => x.rank), Array.from({ length: 15 }, (_, i) => i + 1));
   assert.deepEqual(new Set(s.map((x) => x.gang)), new Set(GANG_IDS));
 });
 

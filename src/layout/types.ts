@@ -1,7 +1,7 @@
 import type { ProviderId, Unit } from "../types";
 
-/** A turf id: one of the 13 gangs, the freelancers' no-man's-land, or the neutral plaza. */
-export type TurfId = ProviderId | "free" | "plaza";
+/** A turf id: one of the 15 gangs, the freelancers' no-man's-land, the neutral plaza, or the park. */
+export type TurfId = ProviderId | "free" | "plaza" | "park";
 
 export interface Vec2 { x: number; z: number }
 

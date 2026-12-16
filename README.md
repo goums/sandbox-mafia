@@ -2,7 +2,7 @@
 
 Every sandbox you run, as a night-city crime game. A sibling of [Starbox](https://github.com/goums/starbox).
 
-Each of the 13 cloud providers is a **gang**, named after the provider (with a mob epithet), showing its real logo on its turf sign, car decals and scoreboard. A turf **grows with its machine count** (more blocks, a taller HQ, a wider district); a provider with no machines is a small empty storefront. Boat's units are **real boats** moored in a harbour with berths, cranes and a lighthouse. Each project is a **safehouse** in the gang's turf. Each sandbox is a **crew member with a ride**, sized by vCPU and RAM. Sandboxes with no project are **freelancers** in the no-man's-land block at the centre of town.
+Each of the 15 cloud providers (Boat, Munito, briq, InstaBox, Luxor, Agent37, run.cloud, Lizard, Celesto, Superserve, Orble, Depot, Styne, Avrea, Archil) is a **gang**, named after the provider (with a mob epithet), showing its real logo on its turf sign, car decals and scoreboard. A turf **grows with its machine count** (more blocks, a taller HQ, a wider district); a provider with no machines is a small empty storefront. Boat's units are **real boats** moored in a harbour with berths, cranes and a lighthouse. Each project is a **safehouse** in the gang's turf. Each sandbox is a **crew member with a ride**, sized by vCPU and RAM. Sandboxes with no project are **freelancers** in the no-man's-land block at the centre of town.
 
 | Sandbox state | In the city |
 |---|---|
@@ -32,7 +32,8 @@ npx github:goums/sandbox-mafia
 ```
 
 - **Add feeds:** SETTINGS -> FEEDS takes an https URL (or `http://127.0.0.1…` for a producer on your machine). Feeds are saved in your browser (localStorage) and merged into one city. `?feed=URL` (repeatable) adds a feed for one visit.
-- **Seed feeds:** build with `VITE_MAFIA_FEEDS="https://a.example/feed.json,https://b.example/feed.json"` to ship a default list (the hosted Pages build ships the ci-router feed, `https://feed.stg.ci-router.com/feed.json`; the demo stays one checkbox away in SETTINGS). Without any feed the page shows the built-in **demo feed** (fake gangs, same format and same parser).
+- **Several feeds:** with two or more feeds a row of view buttons appears under the badge: **ALL** merges them (safehouses get the feed's short name as a prefix, e.g. `PROD · production`, so each feed keeps its own districts) and one button per feed shows only that feed, scoreboard and radar included. A feed that does not answer yet (for example the production feed before it ships) shows as OFFLINE with a calm "coming soon" card, and is retried with backoff.
+- **Seed feeds:** build with `VITE_MAFIA_FEEDS="ci-router staging=https://a.example/feed.json,ci-router prod=https://b.example/feed.json"` (the label is optional; its last word is the short tag) to ship a default list (the hosted Pages build ships the ci-router staging and production feeds, `https://feed.stg.ci-router.com/feed.json` and `https://feed.ci-router.com/feed.json`; the demo stays one checkbox away in SETTINGS). Without any feed the page shows the built-in **demo feed** (fake gangs, same format and same parser).
 - **Zones:** a feed's zone label becomes the safehouse (turf block); units with no zone are freelancers.
 - **Polling:** each feed is fetched no faster than its `intervalSeconds` (never under 10 s), revalidated with its ETag, backs off on errors and keeps its last good snapshot (dropped after 10 min of silence). A document that fails strict validation is refused.
 - Stopped units arrive only inside the feed's `recentMinutes` window (30 by default); that is what the parked cars and boats are made of.
@@ -64,7 +65,7 @@ npm test           # layout, score, gangs, units, server
 npm run build      # typecheck + frontend (dist/) + local server (dist-server/)
 ```
 
-How it fits together: `src/layout` is a deterministic city plan (5x3 districts on a street lattice; the same fleet always gives the same city and parked slots stay stable while the fleet changes), `src/city` draws it, `src/units` drives the cars and crew, `src/fx` does the lighting and post-processing, `src/gangs` holds the 13 gangs' names, palettes (each provider's real brand colour), emblems and voice lines, `src/contracts.ts` is the interface between them.
+How it fits together: `src/layout` is a deterministic city plan (6x3 districts on a street lattice: 15 gangs, a casino plaza, the freelancers' no-man's-land and a park; the same fleet always gives the same city and parked slots stay stable while the fleet changes), `src/city` draws it, `src/units` drives the cars and crew, `src/fx` does the lighting and post-processing, `src/gangs` holds the 13 gangs' names, palettes (each provider's real brand colour), emblems and voice lines, `src/contracts.ts` is the interface between them.
 
 ## Originality
 

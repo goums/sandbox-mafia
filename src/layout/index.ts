@@ -5,7 +5,7 @@ export * from "./types";
 export const LOT = 16;
 export const STREET = 6;
 export const PITCH = LOT + STREET;
-export const CELL_COLS = 5;
+export const CELL_COLS = 6;
 export const CELL_ROWS = 3;
 export const LOT_COLS = CELL_COLS * 3;
 export const LOT_ROWS = CELL_ROWS * 3;
@@ -14,11 +14,11 @@ export const MAX_PER_HOUSE = 12;
 /** The freelancer yard is one big open lot: it draws up to this many units. */
 export const MAX_FREELANCERS = 96;
 
-/** Which turf lives in each grid cell (row-major, 5 x 3). Neighbours are chosen so similar brand colours rarely touch. */
+/** Which turf lives in each grid cell (row-major, 6 x 3): 15 gangs, the plaza, the freelancers' no-man's-land and a park. Neighbours are chosen so similar brand colours rarely touch. */
 export const CELL_MAP: TurfId[][] = [
-  ["briq", "boat", "plaza", "luxor", "instabox"],
-  ["agents37", "celesto", "free", "runcloud", "munito"],
-  ["lizard", "styne", "depot", "orble", "superserve"],
+  ["briq", "boat", "plaza", "luxor", "instabox", "avrea"],
+  ["agents37", "celesto", "free", "park", "runcloud", "munito"],
+  ["lizard", "styne", "depot", "orble", "superserve", "archil"],
 ];
 
 /** Turf size tiers 0..4 by number of machines. Tier 0 is a small empty storefront (the HQ lot only). */
@@ -57,9 +57,14 @@ function buildStreets(): StreetGraph {
     nodes.push({ id: j * cols + i, i, j, x: nodeX(i), z: nodeZ(j), edges: [], turfs: [...turfs], border: i === 0 || j === 0 || i === cols - 1 || j === rows - 1 });
   }
   const at = (i: number, j: number) => nodes[j * cols + i];
+  /** The streets inside the park are its lawn paths: cars use the ring of streets around it, never the grass. */
+  const inPark = (i: number, j: number) => {
+    const cx = Math.floor((i - 1) / 3), cy = Math.floor((j - 1) / 3);
+    return CELL_MAP[cy]?.[cx] === "park" && i - cx * 3 >= 1 && i - cx * 3 <= 2 && j - cy * 3 >= 1 && j - cy * 3 <= 2;
+  };
   for (const n of nodes) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const ni = n.i + di, nj = n.j + dj;
-    if (ni >= 0 && nj >= 0 && ni < cols && nj < rows) n.edges.push(at(ni, nj).id);
+    if (ni >= 0 && nj >= 0 && ni < cols && nj < rows && !inPark(n.i, n.j) && !inPark(ni, nj)) n.edges.push(at(ni, nj).id);
   }
   const turfNodes = new Map<TurfId, StreetNode[]>();
   for (let cy = 0; cy < CELL_ROWS; cy++) for (let cx = 0; cx < CELL_COLS; cx++) {
@@ -83,13 +88,26 @@ function buildStreets(): StreetGraph {
     },
     route(from, to) {
       const a = nodes[from], b = nodes[to];
-      const out: StreetNode[] = [a];
-      let i = a.i, j = a.j;
-      const horizontalFirst = (a.i + a.j) % 2 === 0;
-      const stepI = () => { while (i !== b.i) { i += Math.sign(b.i - i); out.push(at(i, j)); } };
-      const stepJ = () => { while (j !== b.j) { j += Math.sign(b.j - j); out.push(at(i, j)); } };
-      if (horizontalFirst) { stepI(); stepJ(); } else { stepJ(); stepI(); }
-      return out;
+      const lRoute = (horizontalFirst: boolean) => {
+        const out: StreetNode[] = [a];
+        let i = a.i, j = a.j;
+        const stepI = () => { while (i !== b.i) { i += Math.sign(b.i - i); out.push(at(i, j)); } };
+        const stepJ = () => { while (j !== b.j) { j += Math.sign(b.j - j); out.push(at(i, j)); } };
+        if (horizontalFirst) { stepI(); stepJ(); } else { stepJ(); stepI(); }
+        return out;
+      };
+      const clear = (r: StreetNode[]) => r.every((n) => !inPark(n.i, n.j));
+      const first = (a.i + a.j) % 2 === 0;
+      const preferred = lRoute(first);
+      if (clear(preferred)) return preferred;
+      const other = lRoute(!first);
+      if (clear(other)) return other;
+      const prev = new Map<number, number>([[a.id, -1]]);
+      const queue = [a.id];
+      for (let q = 0; q < queue.length && !prev.has(b.id); q++) for (const e of nodes[queue[q]].edges) if (!prev.has(e)) { prev.set(e, queue[q]); queue.push(e); }
+      const path: StreetNode[] = [];
+      for (let id = b.id; id !== -1 && prev.has(id); id = prev.get(id)!) path.unshift(nodes[id]);
+      return path.length && path[0] === a ? path : preferred;
     },
   };
 }
@@ -175,8 +193,8 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
     const turfLots: Lot[] = [];
     for (let k = 0; k < 9; k++) {
       const col = cx * 3 + (k % 3), row = cy * 3 + Math.floor(k / 3);
-      const owned = id === "plaza" || id === "free" || k === hqSlot;
-      turfLots.push({ id: `lot-${col}-${row}`, col, row, x: lotCenterX(col), z: lotCenterZ(row), w: LOT, d: LOT, turf: id, slot: k, owned, kind: id === "plaza" ? "plaza" : id === "free" ? "yard" : k === hqSlot ? "hq" : "filler" });
+      const owned = id === "plaza" || id === "park" || id === "free" || k === hqSlot;
+      turfLots.push({ id: `lot-${col}-${row}`, col, row, x: lotCenterX(col), z: lotCenterZ(row), w: LOT, d: LOT, turf: id, slot: k, owned, kind: id === "plaza" || id === "park" ? "plaza" : id === "free" ? "yard" : k === hqSlot ? "hq" : "filler" });
     }
     lots.push(...turfLots);
     const rect = { x0: nodeX(cx * 3), z0: nodeZ(cy * 3), x1: nodeX(cx * 3 + 3), z1: nodeZ(cy * 3 + 3) };
@@ -186,7 +204,7 @@ export function computeCityLayout(units: Unit[], memory: PlannerMemory = newPlan
 
     const own = byTurf.get(id) ?? [];
     turf.unitCount = own.length;
-    if (id === "plaza") continue;
+    if (id === "plaza" || id === "park") continue;
 
     if (id === "free") {
       const lot = turfLots[4];

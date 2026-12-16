@@ -16,13 +16,13 @@ const origins: Record<ProviderId, string[]> = {
   boat: ["boat.dev"], munito: ["munito.ai"], briq: ["briq.cloud"], instabox: ["instabox.sh"],
   luxor: ["luxor.ai"], agents37: ["www.agent37.com"], runcloud: ["run.cloud"], lizard: ["lizard.build"],
   celesto: ["ik.imagekit.io", "celesto.ai"], superserve: ["www.superserve.ai"],
-  orble: ["orble.tech"], depot: ["depot.dev"], styne: ["styne.ai"],
+  orble: ["orble.tech"], depot: ["depot.dev"], styne: ["styne.ai"], avrea: ["avrea.com"], archil: ["archil.com"],
 };
 
-test("all 13 providers have documented HTTPS logo sources on their official hosts", () => {
+test("all 15 providers have documented HTTPS logo sources on their official hosts", () => {
   const docs = readFileSync(new URL("../LOGOS.md", import.meta.url), "utf8");
   assert.ok(docs.includes("Not affiliated with any provider; logos are trademarks of their owners."));
-  assert.equal(GANG_IDS.length, 13);
+  assert.equal(GANG_IDS.length, 15);
   assert.deepEqual(new Set(Object.keys(LOGO_SOURCES)), new Set(GANG_IDS));
   for (const id of GANG_IDS) {
     const source = LOGO_SOURCES[id];
@@ -39,6 +39,29 @@ test("all 13 providers have documented HTTPS logo sources on their official host
       assert.ok(docs.includes(url), url);
     }
   }
+});
+
+test("every family has its own identity, primary colour and neon tint", () => {
+  for (const id of GANG_IDS) {
+    const gang = GANG_BASE[id];
+    assert.equal(gang.id, id);
+    for (const value of [gang.provider, gang.name, gang.tag, gang.motto, gang.boss, gang.member, gang.hq]) {
+      assert.ok(value.trim() && !value.includes("TBD"), id);
+    }
+    for (const color of Object.values(gang.palette)) assert.match(color, /^#[0-9a-f]{6}$/i, id);
+  }
+  for (const key of ["primary", "neon"] as const) {
+    assert.equal(new Set(GANG_IDS.map(id => GANG_BASE[id].palette[key].toUpperCase())).size, GANG_IDS.length, key);
+  }
+});
+
+test("hosted Avrea uses a DOM-only mark; Archil also supports direct textures", () => {
+  assert.equal(logoUrl("avrea"), "https://avrea.com/favicon.svg");
+  assert.equal(LOGO_SOURCES.avrea.plate, "light");
+  assert.equal(LOGO_SOURCES.avrea.corsOk, false);
+  assert.equal(logoUrl("archil"), "https://archil.com/icon.svg");
+  assert.equal(LOGO_SOURCES.archil.plate, "dark");
+  assert.equal(LOGO_SOURCES.archil.corsOk, true);
 });
 
 test("only Orble is vendored, unchanged from the verified official SVG", () => {
@@ -81,6 +104,8 @@ test("switching to the proxy refreshes an offline logo without touching the vend
     assert.equal(logoInfo("boat").aspect, 1);
     setLogoBase("./logo/");
     assert.equal(logoUrl("boat"), "./logo/boat");
+    assert.equal(logoUrl("avrea"), "./logo/avrea");
+    assert.equal(logoUrl("archil"), "./logo/archil");
     assert.equal(logoUrl("orble"), "/logos/orble.svg");
     assert.notEqual(loadLogo("boat"), first);
     assert.equal(await loadLogo("boat"), null);
@@ -94,6 +119,7 @@ test("switching to the proxy refreshes an offline logo without touching the vend
 
 test("every family has a complete voice script with short, distinct lines", () => {
   const lines = new Set<string>();
+  assert.equal(new Set(GANG_IDS.map(id => VOICES[id])).size, GANG_IDS.length);
   for (const id of GANG_IDS) {
     const voice = VOICES[id];
     assert.ok(voice.pitch >= 0.1 && voice.pitch <= 2, id);
@@ -121,6 +147,8 @@ test("decals cache by family and size; the atlas maps rows from the top left", (
   assert.notEqual(atlas, emblemAtlas(64));
   assert.deepEqual(atlas.uv("boat"), [0, 0.75, 0.25, 1]);
   assert.deepEqual(atlas.uv("styne"), [0, 0, 0.25, 0.25]);
+  assert.deepEqual(atlas.uv("avrea"), [0.25, 0, 0.5, 0.25]);
+  assert.deepEqual(atlas.uv("archil"), [0.5, 0, 0.75, 0.25]);
   const tiles = GANG_IDS.map((id) => atlas.uv(id));
   assert.equal(new Set(tiles.map(String)).size, GANG_IDS.length);
   for (const [u0, v0, u1, v1] of tiles) {
