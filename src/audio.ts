@@ -8,7 +8,7 @@ export function createAudio() {
   let ctx: AudioContext | undefined;
   let master: GainNode | undefined;
   let muted = false;
-  let listener = { x: 0, z: 0, height: 120 };
+  const listener = { x: 0, z: 0, height: 120 };
   const last = new Map<SfxName, number>();
   let noise: AudioBuffer | undefined;
 
@@ -42,7 +42,7 @@ export function createAudio() {
     isMuted: () => muted,
     setMuted(m: boolean) { muted = m; },
     /** Where the player is looking: world x/z and the camera distance (louder when closer). */
-    setListener(x: number, z: number, height: number) { listener = { x, z, height }; },
+    setListener(x: number, z: number, height: number) { listener.x = x; listener.z = z; listener.height = height; },
     play(name: SfxName, at?: { x: number; z: number }) {
       if (muted) return;
       const c = ensure();

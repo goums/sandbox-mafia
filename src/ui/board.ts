@@ -15,7 +15,11 @@ export function createBoard(o: BoardOptions) {
   let by: ScoreBy = (localStorage.getItem("mafia-score-by") as ScoreBy) === "vcpu" ? "vcpu" : "units";
   let last: Unit[] = [];
   let status: Partial<Record<ProviderId, string>> = {};
-  o.el.innerHTML = `<h2><span>BIGGEST GANG</span><div class="seg" role="group" aria-label="Rank by"><button data-by="units">UNITS</button><button data-by="vcpu">vCPU</button></div></h2><ol></ol><div class="sum"></div>`;
+  o.el.innerHTML = `<h2><button class="fold" title="Show or hide the scoreboard" aria-label="Fold scoreboard">▾</button><span>BIGGEST GANG</span><div class="seg" role="group" aria-label="Rank by"><button data-by="units">UNITS</button><button data-by="vcpu">vCPU</button></div></h2><ol></ol><div class="sum"></div>`;
+  const stored = localStorage.getItem("mafia-board-folded");
+  const fold = (on: boolean) => { o.el.classList.toggle("folded", on); localStorage.setItem("mafia-board-folded", on ? "1" : "0"); };
+  o.el.classList.toggle("folded", stored === null ? innerWidth < 1700 : stored === "1");
+  o.el.querySelector<HTMLButtonElement>(".fold")!.addEventListener("click", () => fold(!o.el.classList.contains("folded")));
   const list = o.el.querySelector("ol")!, sum = o.el.querySelector(".sum")!;
   o.el.querySelectorAll<HTMLButtonElement>("[data-by]").forEach((b) => b.addEventListener("click", () => { by = b.dataset.by as ScoreBy; localStorage.setItem("mafia-score-by", by); render(); }));
   list.addEventListener("pointerover", (e) => { const li = (e.target as HTMLElement).closest<HTMLElement>("li[data-gang]"); o.onHover((li?.dataset.gang as ProviderId) ?? null); });

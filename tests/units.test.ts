@@ -7,6 +7,7 @@ import { GANG_IDS, type Unit, type UnitState } from "../src/types";
 import { arrangeYard, Driver } from "../src/units/motion";
 import { ModelBatch } from "../src/units/paint";
 import { isShutdown, Shutdowns } from "../src/units/shutdown";
+import { neighbours, Skirmishes } from "../src/units/skirmish";
 
 const unit = (id: string, state: UnitState, project: string | undefined = "project"): Unit => ({
   id, state, project, provider: "agents37", name: id, vcpu: 4, memGb: 8,
@@ -267,4 +268,168 @@ test("shutdown concurrency is bounded; boats have a separate splash without a ri
   assert.deepEqual(sounds, ["blip", "blip", "splash", "splash"]);
   assert.equal(events.scenes.length, 0);
   for (const d of drivers) atSlot(d);
+});
+
+function borderCars() {
+  const providers = ["lizard", "styne", "runcloud", "munito", "instabox", "avrea"] as const;
+  const units = providers.map(provider => ({ ...unit(provider, "running"), provider }));
+  const layout = computeCityLayout(units);
+  const drivers = units.map(u => spawn(u, layout));
+  for (let i = 0; i < drivers.length; i += 2) {
+    const { rect } = layout.turfOf(units[i].provider);
+    drivers[i].position.set(rect.x1 - 12, .8, rect.z0 + layout.pitch + 1.3);
+    drivers[i + 1].position.set(rect.x1 + 14, .8, rect.z0 + layout.pitch - 1.3);
+  }
+  return { layout, drivers };
+}
+
+test("turf neighbours share an edge, never a corner or the other end of a row", () => {
+  const { turfOf } = computeCityLayout([]);
+  assert.ok(neighbours(turfOf("lizard"), turfOf("styne")));
+  assert.ok(neighbours(turfOf("lizard"), turfOf("agents37")));
+  assert.ok(!neighbours(turfOf("lizard"), turfOf("celesto")));
+  assert.ok(!neighbours(turfOf("lizard"), turfOf("lizard")));
+  assert.ok(!neighbours(turfOf("munito"), turfOf("lizard")));
+  assert.ok(!neighbours(turfOf("agents37"), turfOf("runcloud")));
+});
+
+test("skirmishes require nearby cruising cars from both turfs", () => {
+  const { layout, drivers: [a, b] } = borderCars();
+  const events = new Skirmishes(() => 0);
+  const start = () => events.start([a, b], layout);
+  const origin = b.position.clone();
+  b.position.x += 30;
+  assert.ok(!start());
+  b.position.copy(origin);
+  for (const state of ["deploying", "sleeping", "error", "stopped", "stopping"] as const) {
+    b.unit.state = state;
+    assert.ok(!start());
+  }
+  b.unit.state = "running";
+  b.slot.berth = true;
+  assert.ok(!start());
+  b.slot.berth = false;
+  b.home.gang = "free";
+  assert.ok(!start());
+  b.home.gang = "styne";
+  b.park();
+  b.position.copy(origin);
+  assert.ok(!start());
+});
+
+test("a skirmish faces off at the crossing, trades shots, and returns both cars to their routes", () => {
+  const { layout, drivers } = borderCars();
+  const [a, b] = drivers, events = new Skirmishes(() => 0);
+  const original = [a, b].map(d => ({ position: d.position.clone(), heading: d.heading, speed: d.speed }));
+  const fight = events.start(drivers, layout, "styne", "lizard")!;
+  assert.equal(fight.crossing.x, layout.turfOf("lizard").rect.x1);
+  const sounds: string[] = [];
+  for (let i = 0; i < 100; i++) {
+    a.advance(.05); b.advance(.05);
+    events.advance(.05, drivers, layout, name => sounds.push(name));
+    if (i === 35) {
+      assert.ok(Math.abs(Math.sin(a.heading) - 1) < .001);
+      assert.ok(Math.abs(Math.sin(b.heading) + 1) < .001);
+      assert.ok(a.position.x < fight.crossing.x && b.position.x > fight.crossing.x);
+    }
+    if (!events.scenes.length) { assert.ok(i >= 59); break; }
+  }
+  assert.equal(events.scenes.length, 0);
+  assert.deepEqual(sounds, ["screech", "shot", "shot", "shot", "shot", "shot", "bang"]);
+  for (const [i, d] of [a, b].entries()) {
+    assert.equal(d.action, null);
+    assert.equal(d.unit.state, "running");
+    assert.equal(d.mode, "cruise");
+    assert.ok(d.position.equals(original[i].position));
+    assert.equal(d.heading, original[i].heading);
+    assert.equal(d.speed, original[i].speed);
+    d.advance(.05);
+    assert.ok(!d.position.equals(original[i].position));
+  }
+});
+
+test("north/south rivals can turn in from the border road without cutting across lots", () => {
+  const units = [unit("south", "running"), { ...unit("north", "running"), provider: "briq" as const }];
+  const layout = computeCityLayout(units), drivers = units.map(u => spawn(u, layout));
+  const [south, north] = drivers, events = new Skirmishes(() => 0);
+  const { rect } = layout.turfOf("briq"), x = rect.x0 + layout.pitch, z = rect.z1;
+  north.position.set(x - 18, .8, z - 1.3);
+  south.position.set(x + 15, .8, z + 1.3);
+  assert.ok(events.start(drivers, layout));
+  for (let frame = 0; frame < 30; frame++) {
+    events.advance(.05, drivers, layout);
+    for (const d of drivers) {
+      const offset = Math.min(Math.abs(d.position.x - x), Math.abs(d.position.z - z));
+      assert.ok(offset <= layout.streetWidth / 2);
+    }
+  }
+  assert.ok(north.position.z < z && south.position.z > z);
+  assert.ok(Math.cos(north.heading) > .99 && Math.cos(south.heading) < -.99);
+});
+
+test("shutdowns and skirmishes never share drivers; a real stop can preempt a skirmish", () => {
+  const { layout, drivers: [a, b] } = borderCars();
+  let now = 0;
+  const events = new Skirmishes(() => now), shutdowns = new Shutdowns();
+  const pair = [a, b];
+  assert.ok(events.start(pair, layout));
+  assert.ok(!shutdowns.start(a, pair, layout));
+  events.cancel(a);
+  assert.ok(shutdowns.start(a, pair, layout));
+  assert.ok(!events.start(pair, layout));
+  shutdowns.cancel();
+  a.reset(layout, false, false);
+  a.position.set(b.position.x - 24, .8, b.position.z);
+  assert.ok(!events.start(pair, layout));
+  now = 15;
+  assert.ok(events.start(pair, layout));
+});
+
+test("skirmishes are capped at two, cancel immediately when disabled, and restart on a fresh timer", () => {
+  const { layout, drivers } = borderCars();
+  let now = 0;
+  const events = new Skirmishes(() => now, () => 0);
+  assert.ok(events.start(drivers, layout, "lizard", "styne"));
+  assert.ok(!events.start(drivers, layout, "lizard", "styne"));
+  assert.ok(events.start(drivers, layout, "runcloud", "munito"));
+  assert.ok(!events.start(drivers, layout, "instabox", "avrea"));
+  assert.equal(events.scenes.length, 2);
+  events.advance(1, drivers, layout);
+  events.setEnabled(false);
+  now = 120;
+  events.advance(.05, drivers, layout);
+  assert.equal(events.scenes.length, 0);
+  assert.ok(drivers.every(d => !d.action && !d.parked));
+  assert.ok(!events.start(drivers, layout));
+  events.setEnabled(true);
+  now = 139.99;
+  events.setEnabled(true);
+  events.advance(.05, drivers, layout);
+  assert.equal(events.scenes.length, 0);
+  now = 140;
+  events.advance(.01, drivers, layout);
+  assert.equal(events.scenes.length, 1);
+});
+
+test("seeded skirmishes repeat the same pairs 20–40 seconds apart without fleet updates", () => {
+  function simulate(seed: number) {
+    const { layout, drivers } = borderCars();
+    let now = 0;
+    const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+    const events = new Skirmishes(() => now, random);
+    const log: string[] = [];
+    let last = 0;
+    for (now = 1; now <= 300; now++) {
+      const idle = !events.scenes.length;
+      events.advance(1, drivers, layout);
+      if (!idle || !events.scenes.length) continue;
+      assert.ok(now - last >= 20 && now - last <= 40);
+      last = now;
+      log.push(`${now}:${events.scenes[0].match.a.unit.provider}`);
+    }
+    assert.ok(log.length >= 7);
+    return log;
+  }
+  assert.deepEqual(simulate(1931), simulate(1931));
+  assert.notDeepEqual(simulate(1931), simulate(1932));
 });

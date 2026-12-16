@@ -35,11 +35,11 @@ export class CityArt {
 
 /** City vertex effects, independent of the renderer's post-processing quality. */
 export const enum Effect {
-  None, Edge, Flicker, Fire, Smoke, Beacon, NoKey, Caution, Highlight, Marquee, Sweep, Lighthouse, Logo,
+  None, Edge, Flicker, Fire, Smoke, Beacon, NoKey, Caution, Highlight, Marquee, Lighthouse, Logo, MarqueeName, Project,
 }
 
 const controls = `
-attribute vec3 cityData;
+attribute vec2 cityData;
 attribute vec4 parcelData;
 attribute vec4 cityTile;
 uniform vec4 plots[${PARCEL_COUNT}];
@@ -84,29 +84,47 @@ if (fx == ${Effect.Highlight}.0) {
 }
 #ifdef USE_MAP
   vMapUv = cityTile.xy + cityTile.zw * uv;
+  if (fx == ${Effect.MarqueeName}.0) vMapUv.y = cityTile.y + cityTile.w * .5 * (uv.y + step(217., cameraPosition.y));
 #endif
 `;
 
 const projection = `
 vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
-bool keepAspect = fx == ${Effect.Logo}.0;
-if (fx == ${Effect.Sweep}.0 || fx == ${Effect.Lighthouse}.0) {
-  bool atSea = fx == ${Effect.Lighthouse}.0;
-  float a = atSea ? t*.51 : t*.66 + seed;
+if (fx == ${Effect.Lighthouse}.0) {
+  float a = t*.51;
   vec2 dir = vec2(cos(a),sin(a));
-  float len = atSea ? 37. : 19.;
-  float spread = (uv.x - .5) * (.28 + uv.y * (atSea ? 11. : 6.));
-  mvPosition.xz = instanceMatrix[3].xz + dir * uv.y * len + vec2(-dir.y,dir.x)*spread;
-  mvPosition.y = instanceMatrix[3].y + uv.y * (atSea ? -4. : 17.);
-  vColor.rgb *= (1. - uv.y) * (atSea ? .23 : .18);
+  float spread = (uv.x - .5) * (.28 + uv.y * 11.);
+  mvPosition.xz = instanceMatrix[3].xz + dir * uv.y * 37. + vec2(-dir.y,dir.x)*spread;
+  mvPosition.y = instanceMatrix[3].y - uv.y * 4.;
+  vColor.rgb *= (1. - uv.y) * .19;
 }
 ${growVertex}
+float raise = 0.;
+if (fx == ${Effect.MarqueeName}.0 || fx == ${Effect.Logo}.0) {
+  float tier = plots[int(parcelData.z)].w;
+  float y = mix(5.3, instanceMatrix[3].y * (.40 + .15 * tier) + 2.1, min(1., tier));
+  mvPosition = modelViewMatrix * vec4(parcelData.x, y, parcelData.y, 1.);
+  float scale = min(1., cameraPosition.y / 70.) + .71 * smoothstep(125., 365., cameraPosition.y);
+  vec2 dimensions = vec2(instanceMatrix[0].x, instanceMatrix[1].y);
+  mvPosition.xy += (position.xy * dimensions + vec2(instanceMatrix[3].x - parcelData.x, 0.)) * scale;
+  raise = fx == ${Effect.Logo}.0 ? 9.1 : 9.;
+} else if (fx == ${Effect.Project}.0 && strength > .0001) {
+  mvPosition = modelViewMatrix * vec4(instanceMatrix[3].x, instanceMatrix[3].y * strength, instanceMatrix[3].z, 1.);
+  mvPosition.xy += position.xy * vec2(instanceMatrix[0].x, instanceMatrix[1].y) * min(1., cameraPosition.y / 70.);
+  raise = 5.;
+}
+gl_Position = projectionMatrix * mvPosition;
+if (raise > 0.) {
+  mvPosition.z += min(raise, -.5 * mvPosition.z);
+  vec4 front = projectionMatrix * mvPosition;
+  gl_Position.z = front.z / front.w * gl_Position.w;
+}
 `;
 
 type Shape = "box" | "strut" | "disc" | "cone" | "gem" | "ring" | "plane";
 type Finish = "matte" | "lit" | "shops" | "projects" | "glow" | "wet" | "shade" | "emblems" | "beam";
 type Pigment = string | Color;
-type Piece = { matrix: Matrix4; color: Color; area: number; effect: Effect; tile: Tile; plot: Tile; neighbor: number };
+type Piece = { matrix: Matrix4; color: Color; area: number; effect: Effect; tile: Tile; plot: Tile };
 type Pack = { shape: Shape; finish: Finish; parts: Piece[] };
 const full: Tile = [0, 0, 1, 1];
 const up = new Vector3(0, 1, 0);
@@ -141,7 +159,7 @@ function material(art: CityArt, finish: Finish): Material {
   else if (finish === "emblems") map = emblemAtlas(256).texture;
   const m = finish === "matte" ? new MeshLambertMaterial({ flatShading: true }) : new MeshBasicMaterial({ map });
   if (map) m.side = DoubleSide;
-  if (additive || shaded) {
+  if (additive || shaded || finish === "projects") {
     m.transparent = true; m.depthWrite = false; m.forceSinglePass = true;
     if (additive) m.blending = AdditiveBlending;
   } else if (map) m.alphaTest = .24;
@@ -150,10 +168,15 @@ function material(art: CityArt, finish: Finish): Material {
     shader.uniforms.cityStatus = art.status;
     shader.uniforms.citySelected = art.selected;
     shader.uniforms.plots = art.growth.values;
+    if (finish === "projects") {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+        diffuseColor.a *= 1. - smoothstep(82., 120., cameraPosition.y);`);
+    }
     shader.vertexShader = controls + shader.vertexShader
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${animation}`)
       .replace("#include <project_vertex>", projection);
   };
+  m.customProgramCacheKey = () => finish === "projects" ? "city-project" : "city";
   return m;
 }
 
@@ -166,13 +189,11 @@ export class Batch {
   private meshes: InstancedMesh<BufferGeometry, Material>[] = [];
   area = 0;
   private plot: Tile = [0, 0, 0, 0];
-  private neighbor = 0;
 
   constructor(readonly art: CityArt) {}
 
-  layer(lot?: Lot, layer = Layer.Static, neighbor?: Lot) {
+  layer(lot?: Lot, layer = Layer.Static) {
     this.plot = lot ? [lot.x, lot.z, parcel(lot), layer] : [0, 0, 0, 0];
-    this.neighbor = neighbor ? parcel(neighbor) : 0;
   }
 
   private add(shape: Shape, finish: Finish, color: Pigment, power: number, effect: Effect, tile: Tile = full) {
@@ -181,7 +202,7 @@ export class Batch {
     if (!pack) this.packs.set(key, pack = { shape, finish, parts: [] });
     this.obj.updateMatrix();
     pack.parts.push({
-      matrix: this.obj.matrix.clone(), color: new Color(color).multiplyScalar(power), area: this.area, effect, tile, plot: this.plot, neighbor: this.neighbor,
+      matrix: this.obj.matrix.clone(), color: new Color(color).multiplyScalar(power), area: this.area, effect, tile, plot: this.plot,
     });
   }
 
@@ -231,13 +252,13 @@ export class Batch {
       const mesh = new InstancedMesh(geo, m, parts.length);
       mesh.name = `city:${shape}:${finish}`;
       if (finish === "shade") mesh.renderOrder = -1;
-      const data = new Float32Array(parts.length * 3), tiles = new Float32Array(parts.length * 4), plots = new Float32Array(parts.length * 4);
+      const data = new Float32Array(parts.length * 2), tiles = new Float32Array(parts.length * 4), plots = new Float32Array(parts.length * 4);
       parts.forEach((p, i) => {
         mesh.setMatrixAt(i, p.matrix); mesh.setColorAt(i, p.color);
-        data[i * 3] = p.area; data[i * 3 + 1] = p.effect; data[i * 3 + 2] = p.neighbor;
+        data[i * 2] = p.area; data[i * 2 + 1] = p.effect;
         tiles.set(p.tile, i * 4); plots.set(p.plot, i * 4);
       });
-      geo.setAttribute("cityData", new InstancedBufferAttribute(data, 3));
+      geo.setAttribute("cityData", new InstancedBufferAttribute(data, 2));
       geo.setAttribute("parcelData", new InstancedBufferAttribute(plots, 4));
       geo.setAttribute("cityTile", new InstancedBufferAttribute(tiles, 4));
       mesh.computeBoundingSphere();

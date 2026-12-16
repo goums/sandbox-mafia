@@ -13,7 +13,7 @@ export const PARCEL_COUNT = 1 + GANG_IDS.length * 9;
 
 /** Building layers that share one parcel. The shell, crown and lights grow at successive tiers. */
 export const enum Layer {
-  Static, Neutral, Claimed, Project, Kerb, Boundary, Gateway, Storefront, Tower, Wings, Crown, Spotlight,
+  Static, Neutral, Claimed, Project, Storefront, Tower, Wings, Crown,
 }
 
 /** A new target can interrupt a tween without resetting its current visible size. */
@@ -81,32 +81,27 @@ if (layer > 0.) {
   }
   if (layer == ${Layer.Claimed}.0) strength = lot.y;
   if (layer == ${Layer.Project}.0) strength = lot.z;
-  if (layer == ${Layer.Kerb}.0) strength = lot.x;
-  if (layer == ${Layer.Boundary}.0) strength = max(0., lot.x - plots[int(cityData.z)].x);
-  if (layer == ${Layer.Gateway}.0) strength = min(lot.x, plots[int(cityData.z)].x);
   if (layer == ${Layer.Storefront}.0) strength = 1. - min(tier, 1.);
   if (layer >= ${Layer.Tower}.0) {
     strength = clamp(tier - (layer - ${Layer.Tower}.0), 0., 1.);
-    width = .52 + .12 * tier;
-    height = .29 + .1775 * tier;
+    width = .68 + .08 * tier;
+    height = .40 + .15 * tier;
     if (layer == ${Layer.Tower}.0) {
       strength = smoothstep(.47, 1., strength);
       height *= strength;
     }
-  } else if (layer <= ${Layer.Project}.0 || layer == ${Layer.Storefront}.0) {
+  } else {
     strength = smoothstep(.47, 1., strength);
     height = strength;
     width = .82 + .18 * strength;
-  } else if (layer == ${Layer.Gateway}.0) height = strength;
+  }
   if (strength <= .0001) mvPosition.xyz = vec3(0., -1000., 0.);
   else {
     mvPosition.xz = parcelData.xy + (mvPosition.xz - parcelData.xy) * width;
-    if (keepAspect) mvPosition.y = instanceMatrix[3].y * height + (mvPosition.y - instanceMatrix[3].y) * width;
-    else mvPosition.y *= height;
+    mvPosition.y *= height;
     if (layer > ${Layer.Tower}.0) mvPosition.y -= (1. - strength) * 3.8;
     vColor.rgb *= strength;
   }
 }
 mvPosition = modelViewMatrix * mvPosition;
-gl_Position = projectionMatrix * mvPosition;
 `;

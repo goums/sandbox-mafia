@@ -92,9 +92,7 @@ function apply() {
   game.setGangStatus(statuses);
   const live = shown.filter((u) => u.state !== "stopped");
   board.update(live, statuses);
-  const counts: Partial<Record<ProviderId, number>> = {};
-  for (const u of live) if (u.state === "running") counts[u.provider] = (counts[u.provider] ?? 0) + 1;
-  blips.set(game.layout, statuses, counts);
+  blips.set(game.layout, statuses);
   radar.set(game.layout, shown, (id) => { const p = game.positionOf(id); return p && { x: p.x, z: p.z }; });
   renderBar();
   const u = selectedId ? shown.find((x) => x.id === selectedId) : undefined;

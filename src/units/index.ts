@@ -3,12 +3,14 @@ import { Box3, Frustum, Matrix4, Ray, Sphere, Vector3, type Camera, type Raycast
 import type { UnitFactory, UnitLayer, UnitOptions } from "../contracts";
 import type { CityLayout } from "../layout";
 import { DEFAULT_PARKED_MINUTES } from "../parked";
+import type { ProviderId } from "../types";
 import { createEffects } from "./effects";
 import { ambulanceGeometry, crewGeometry, rides, sirenGeometry, vehicleGeometry } from "./models";
 import { arrangeYard, Driver } from "./motion";
 import { ModelBatch, paintMaterial } from "./paint";
 import { displayScale, vesselGeometry, vessels } from "./vessels";
 import { isShutdown, Shutdowns } from "./shutdown";
+import { Skirmishes } from "./skirmish";
 
 const CAPACITY = 1500;
 const CELL = 10, COLS = 48, ROWS = 32;
@@ -120,6 +122,7 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
   const paint = paintMaterial();
   const traffic = new Traffic(), effects = createEffects(scene, CAPACITY);
   const incidents = new Shutdowns();
+  const skirmishes = new Skirmishes(() => traffic.clock);
   const vehicles = rides.map((_, tier) => new ModelBatch(scene, vehicleGeometry(tier), paint, CAPACITY));
   const boats = vessels.map((_, tier) => new ModelBatch(scene, vesselGeometry(tier), paint, 96));
   const captain = new ModelBatch(scene, crewGeometry("captain"), paint, 96);
@@ -191,7 +194,9 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
         if (current && !current.removed && !showcase) {
           const before = current.unit.state;
           const changing = before !== u.state && !(before === "stopping" && u.state === "stopped");
-          if (current.action && changing) incidents.cancel(current);
+          if (current.action === "skirmish") {
+            if (changing || current.relocated(slot, home)) skirmishes.cancel(current);
+          } else if (current.action && changing) incidents.cancel(current);
           if (options.shootouts && isShutdown(before, u.state)) {
             current.action = "victim";
             pending.push(current);
@@ -205,7 +210,8 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
         d.classify(options.parkedMinutes, now);
       }
       for (const [id, d] of active) if (!seen.has(id)) {
-        if (d.action) incidents.cancel(d);
+        if (d.action === "skirmish") skirmishes.cancel(d);
+        else if (d.action) incidents.cancel(d);
         if (showcase || !populated || active.size > CAPACITY) active.delete(id);
         else if (!d.removed) d.depart(layout);
       }
@@ -227,7 +233,9 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
       if (!showcase) {
         traffic.advance(drivers, dt);
         incidents.advance(dt, sfx);
+        if (layout) skirmishes.advance(dt, drivers, layout, sfx);
       }
+      effects.begin(camera);
       if (camera) frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const far = camera ? Math.min(1, Math.max(0, (camera.position.y - 34) / 185)) : 0;
       for (const batch of batches) batch.mesh.count = 0;
@@ -244,6 +252,10 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
         bounds.center.copy(d.position);
         if (!camera || frustum.intersectsSphere(bounds)) render(d, time, far);
       }
+      for (let i = 0; i < skirmishes.scenes.length; i++) {
+        const scene = skirmishes.scenes[i];
+        if (scene.firing) effects.volley(scene.match.a, scene.match.b, scene.volley, far);
+      }
       for (const incident of incidents.scenes) {
         effects.shutdown(incident, time, far);
         const pass = incident.responder;
@@ -258,10 +270,11 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
     pick: (ray) => pick(drivers, ray, showcase),
     setSelected(id) { selected = id; },
     setHovered(id) { hovered = id; },
-    setCamera(value) { camera = value; effects.setCamera(value); },
+    setCamera(value) { camera = value; },
     setOptions(value) {
       options = value;
       if (!value.shootouts) incidents.cancel();
+      skirmishes.setEnabled(value.skirmishes);
       const now = Date.now();
       for (const d of drivers) d.classify(value.parkedMinutes, now);
     },
@@ -270,6 +283,7 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
       showcase = on;
       populated = false;
       incidents.cancel();
+      skirmishes.cancel();
       if (layout) for (const d of drivers) if (!d.removed) d.reset(layout, false, showcase);
     },
     positionOf: (id) => active.get(id)?.position,
@@ -289,7 +303,14 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
       drivers.length = 0;
     },
   };
-  const debug = globalThis as typeof globalThis & { __mafiaUnits?: { layer: UnitLayer; debugShutdown: (id: string) => boolean } };
+  function debugSkirmish(a: ProviderId, b: ProviderId) {
+    if (!layout || showcase) return false;
+    const match = skirmishes.start(drivers, layout, a, b);
+    return match ? { x: match.crossing.x, z: match.crossing.z, first: match.a.unit.id, second: match.b.unit.id } : false;
+  }
+  const debug = globalThis as typeof globalThis & {
+    __mafiaUnits?: { layer: UnitLayer; debugShutdown: (id: string) => boolean; debugSkirmish: typeof debugSkirmish };
+  };
   triggers.set(layer, id => {
     const d = active.get(id);
     if (!d || !layout || showcase || !incidents.start(d, drivers, layout, true)) return false;
@@ -298,7 +319,7 @@ export const createUnitLayer: UnitFactory = ({ scene, sfx }) => {
     return true;
   });
   if (import.meta.env?.DEV || (typeof location !== "undefined" && new URLSearchParams(location.search).has("debug"))) {
-    debug.__mafiaUnits = { layer, debugShutdown: id => debugShutdown(layer, id) };
+    debug.__mafiaUnits = { layer, debugShutdown: id => debugShutdown(layer, id), debugSkirmish };
   }
   return layer;
 };

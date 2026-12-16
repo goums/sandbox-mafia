@@ -1,4 +1,4 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
+import { CanvasTexture, SRGBColorSpace } from "three";
 
 /** Repeatable city dressing without touching the fleet's random stream. */
 export function random(seed: number) {
@@ -57,7 +57,7 @@ export class Sheet {
       const gradient = c.createLinearGradient(0, 0, 0, 128);
       gradient.addColorStop(0, tint + "55"); gradient.addColorStop(.5, tint + "0a"); gradient.addColorStop(1, tint + "24");
       c.fillStyle = gradient; c.fillRect(0, 0, 512, 128);
-      c.strokeStyle = tint; c.shadowColor = tint; c.shadowBlur = 12; c.lineWidth = store ? 4 : 3;
+      c.strokeStyle = tint; c.lineWidth = store ? 4 : 3;
       if (store || style === "poster") {
         c.beginPath(); c.roundRect(10, 10, 492, 108, store ? 34 : 5); c.stroke();
       } else {
@@ -66,12 +66,10 @@ export class Sheet {
       }
       c.textAlign = "center"; c.textBaseline = "middle";
       c.font = `${store ? "italic " : ""}900 ${club ? 86 : 82}px Arial, sans-serif`;
-      c.fillStyle = tint; c.shadowBlur = 14;
       const label = style === "project" ? text : text.toUpperCase();
       const cx = overflow > 0 ? 204 : 256;
-      c.fillText(label, cx, 69, cx * 2 - 48);
       c.fillStyle = club || store ? "#fff4df" : "#e9f8ff";
-      c.shadowBlur = 4; c.fillText(label, cx, 68, cx * 2 - 48);
+      c.fillText(label, cx, 68, cx * 2 - 48);
       if (overflow > 0) {
         c.shadowBlur = 0; c.fillStyle = "#ff912a"; c.fillRect(405, 26, 89, 76);
         c.fillStyle = "#160d1f"; c.font = "900 52px monospace"; c.fillText(`+${overflow}`, 449, 67, 84);
@@ -80,38 +78,31 @@ export class Sheet {
   }
 
   marquee(provider: string, name: string, neon: string) {
-    return this.tile("family:" + provider, c => {
-      const gradient = c.createLinearGradient(0, 0, 0, 128);
-      gradient.addColorStop(0, "#141324"); gradient.addColorStop(1, "#040914");
-      c.fillStyle = gradient; c.fillRect(0, 0, 512, 128);
-      c.fillStyle = neon; c.shadowColor = neon; c.shadowBlur = 9;
-      c.fillRect(7, 4, 498, 4); c.fillRect(7, 120, 498, 4);
-      c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 85px Arial,sans-serif";
-      c.fillText(provider, 256, 48, 455);
-      c.fillStyle = "#fff"; c.shadowBlur = 4; c.fillText(provider, 256, 47, 455);
-      c.fillStyle = neon; c.shadowBlur = 2; c.font = "bold 27px Arial,sans-serif";
-      c.fillText(`THE ${name.toUpperCase()}`, 256, 102, 433);
-    });
+    const key = "family:" + provider;
+    return this.tile(key, c => {
+      for (const compact of [true, false]) {
+        c.fillStyle = "#0d1423"; c.beginPath(); c.roundRect(6, 6, 500, 116, 18); c.fill();
+        c.strokeStyle = neon; c.lineWidth = 5; c.stroke();
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillStyle = "#fff"; c.font = compact ? "900 81px Arial, sans-serif" : "900 80px Arial, sans-serif";
+        c.fillText(provider, 318, compact ? 68 : 49, 335);
+        if (!compact) {
+          c.fillStyle = neon; c.font = "bold 25px Arial, sans-serif";
+          c.fillText("THE " + name.toUpperCase(), 318, 100, 333);
+        }
+        c.translate(0, 128);
+      }
+    }, key, 2);
   }
 
-  windows(seed: number, tint: string, floors: number, skyline = false) {
-    return this.tile(`windows:${seed}:${tint}:${floors}:${skyline}`, c => {
+  windows(seed: number, tint: string, floors: number) {
+    return this.tile(`windows:${seed}:${tint}:${floors}`, c => {
       const r = random(467 + seed);
-      const cols = skyline ? 12 : 6 + seed % 3;
-      const w = 512 / cols, h = 128 / floors;
-      c.fillStyle = skyline ? "#080e20" : "#14192a"; c.fillRect(0, 0, 512, 128);
+      const cols = 5, w = 512 / cols, h = 128 / floors;
+      c.fillStyle = "#101a2a"; c.fillRect(0, 0, 512, 128);
       for (let i = 0; i < cols; i++) for (let j = 0; j < floors; j++) {
-        const x = i * w, y = j * h, b = r();
-        c.fillStyle = b < (skyline ? .76 : .43) ? "#202d44" : r() < .26 ? "#ffc574" : tint;
-        c.globalAlpha = .38 + r() * .62;
-        c.fillRect(x + w * .09, y + h * .12, w * .8, h * .69);
-        c.fillStyle = "#091027"; c.globalAlpha = .52;
-        c.fillRect(x + w * .09, y + h * .12, w * .8, h * .11);
-        if (!skyline) {
-          c.fillRect(x + w * .46, y + h * .12, w * .04, h * .69);
-          c.fillRect(x + w * .09, y + h * .32, w * .8, h * .055);
-          c.fillStyle = "#758699"; c.fillRect(x, y + h * .84, w, h * .025);
-        }
+        c.fillStyle = r() < .3 ? tint : "#435068";
+        c.fillRect(i * w + w * .07, j * h + h * .17, w * .86, h * .65);
       }
     });
   }
@@ -143,24 +134,4 @@ export function halo(streaks: boolean) {
     }
     c.putImageData(p, 0, 0);
   });
-}
-
-/** Tileable aggregate with tar seams, cracks, drains and grit. */
-export function asphalt() {
-  const map = paint(512, 512, c => {
-    const r = random(5371), p = c.createImageData(512, 512);
-    for (let i = 0; i < p.data.length; i += 4) {
-      const l = 36 + r() * 24 + r() ** 30 * 32;
-      p.data[i] = l * .78; p.data[i + 1] = l * .88; p.data[i + 2] = l * 1.09; p.data[i + 3] = 255;
-    }
-    c.putImageData(p, 0, 0);
-    for (let i = 0; i < 60; i++) {
-      let x = r() * 512, y = r() * 512;
-      c.beginPath(); c.moveTo(x, y);
-      for (let j = 0; j < 12; j++) c.lineTo(x += r() * 8 - 2, y += r() * 10 - 5);
-      c.strokeStyle = i % 3 ? "#09091755" : "#a8bec41f"; c.stroke();
-    }
-  });
-  map.wrapS = map.wrapT = RepeatWrapping;
-  return map;
 }

@@ -203,7 +203,7 @@ export function createEffects(scene: Scene, capacity: number) {
   const labels = new Stamps(scene, capacity + 8, lettering, false, 6);
   const add = new Stamps(scene, capacity * 8 + 128, lettering, true);
   const tags = new Float32Array(capacity * 3), point = new Vector3();
-  let tagCount = 0, camera: Camera | undefined;
+  let tagCount = 0, camera: Camera | undefined, labelAlpha = 1;
 
   function reserveTag(x: number, y: number, z: number, width: number) {
     if (!camera) return true;
@@ -254,8 +254,34 @@ export function createEffects(scene: Scene, capacity: number) {
       add.put(Mark.Flare, x, roof + .42, z, 0, 3.8, 3.9, tail, .75 + flash * 2.2);
     }
   }
+  function volley(first: Driver, second: Driver, beat: number, far: number) {
+    const fromFirst = Math.floor(beat) % 2 === 0, f = beat % 1;
+    const a = fromFirst ? first.position : second.position, b = fromFirst ? second.position : first.position;
+    const dx = b.x - a.x, dz = b.z - a.z, h = Math.atan2(dx, dz);
+    const size = 1 + far * 1.5, pulse = .21 + Math.max(0, 1 - f * 2.7);
+    const glow = fromFirst ? gold : lamp;
+    const y = 1.38 + Math.sin(beat * 6.28) * .22;
+    add.put(Mark.Flare, a.x + dx*.2, y, a.z + dz*.2, 0, 3.9*size, 3.4*size, glow, 3.6*pulse);
+    add.put(Mark.Glow, a.x, .2, a.z, 0, 7, 7, glow, pulse);
+    add.put(Mark.Line, a.x + dx*.5, y, a.z + dz*.5, h, .096 * size, Math.hypot(dx, dz) * .69, glow, 4.3*(1-f));
+    for (let j = 0; j < 6; j++) {
+      const angle = j * 2.39 + Math.floor(beat), radius = .48 + f*1.51;
+      add.put(Mark.Line, b.x - dx*.16 + Math.sin(angle)*radius, y+.4, b.z - dz*.16 + Math.cos(angle)*radius,
+        angle, .095*size, .62*size, gold, (1-f)*3.85);
+    }
+    if (labelAlpha > 0) {
+      const textSize = (3.9 + 6*far) * (1 + .22*Math.sin(Math.PI*f));
+      labels.put(fromFirst ? Mark.Bang : Mark.Pow, a.x, 4.45 + f + far*2, a.z, 0, textSize, .5 * textSize, white, .98 * labelAlpha);
+    }
+  }
+
   return {
-    setCamera(value: Camera) { camera = value; },
+    begin(value?: Camera) {
+      camera = value;
+      const f = clamp01((120 - (camera?.position.y ?? 0)) / 50);
+      labelAlpha = f * f * (3 - 2 * f);
+    },
+    volley,
     shutdown(scene: Shutdown, time: number, far: number) {
       const { victim, rival, elapsed: t, responder } = scene;
       if (responder && !scene.active) {
@@ -277,22 +303,7 @@ export function createEffects(scene: Scene, capacity: number) {
           }
         }
       } else if (rival && t >= 1.1 && t < 2.95) {
-        const volley = (t - 1.1) / .31, fromRival = Math.floor(volley) % 2 === 0, f = volley % 1;
-        const a = fromRival ? rival.position : victim.position, b = fromRival ? victim.position : rival.position;
-        const dx = b.x - a.x, dz = b.z - a.z, h = Math.atan2(dx, dz);
-        const size = 1 + far * 1.5, pulse = .21 + Math.max(0, 1 - f * 2.7);
-        const glow = fromRival ? gold : lamp;
-        const y = 1.38 + Math.sin(volley * 6.28) * .22;
-        add.put(Mark.Flare, a.x + dx*.2, y, a.z + dz*.2, 0, 3.9*size, 3.4*size, glow, 3.6*pulse);
-        add.put(Mark.Glow, a.x, .2, a.z, 0, 7, 7, glow, pulse);
-        add.put(Mark.Line, a.x + dx*.5, y, a.z + dz*.5, h, .096 * size, Math.hypot(dx, dz) * .69, glow, 4.3*(1-f));
-        for (let j = 0; j < 6; j++) {
-          const angle = j * 2.39 + Math.floor(volley), radius = .48 + f*1.51;
-          add.put(Mark.Line, b.x - dx*.16 + Math.sin(angle)*radius, y+.4, b.z - dz*.16 + Math.cos(angle)*radius,
-            angle, .095*size, .62*size, gold, (1-f)*3.85);
-        }
-        const textSize = (3.9 + 6*far) * (1 + .22*Math.sin(Math.PI*f));
-        labels.put(fromRival ? Mark.Bang : Mark.Pow, a.x, 4.45 + f + far*2, a.z, 0, textSize, .5 * textSize, white, .98);
+        volley(rival, victim, (t - 1.1) / .31, far);
       }
       if (victim.action === "spin") {
         for (let i = 0; i < 4; i++) {
@@ -312,22 +323,23 @@ export function createEffects(scene: Scene, capacity: number) {
         const scooter = d.tier === 0, front = length / 2 - 0.26;
         const beam = scooter ? 4.3 : 6.4, spread = scooter ? 0 : (width / 2 - 0.38) / 2.5;
         const tip = front + beam / 2, rear = front + 1.3;
-        add.put(Mark.Glow, x, ground, z, h, width * 2.6, length * 1.68, tint, fade * 0.43);
-        add.put(Mark.Head, x + s * tip, ground, z + c * tip, h, scooter ? 3.4 : 5, beam, lamp, fade * 0.62, spread);
-        add.put(Mark.Tail, x - s * rear, ground, z - c * rear, h + Math.PI, 4, 2.6, tail, fade * 0.72, spread * 1.25);
+        const headlights = d.action === "skirmish" ? .24 : .62 - .16 * far;
+        add.put(Mark.Glow, x, ground, z, h, width * 2.6, length * 1.68, tint, fade * (.43 + .12 * far));
+        add.put(Mark.Head, x + s * tip, ground, z + c * tip, h, scooter ? 3.4 : 5, beam, lamp, fade * headlights, spread);
+        add.put(Mark.Tail, x - s * rear, ground, z - c * rear, h + Math.PI, 4, 2.6, tail, fade * (.72 - .16 * far), spread * 1.25);
         const y = scooter ? 1.2 : d.tier === 5 ? 1.1 : 0.83;
         for (let side = scooter ? 0 : -1; side <= 1; side += 2) {
           const axis = side * (width / 2 - 0.38);
           add.put(Mark.Flare, x + s * (front + 0.27) + c * axis, y, z + c * (front + 0.27) - s * axis, 0, 1.6, 1.2, lamp, fade * 0.91);
         }
       }
-      if (!showcase && d.cold && !d.action && fade > .01) {
+      if (labelAlpha > 0 && !showcase && d.cold && !d.action && fade > .01) {
         const w = 2.64 + 6.7 * far, y = roof + 1.57 + 1.1 * far;
-        if (reserveTag(x, y, z, w) || selected || hovered) labels.put(Mark.Parking, x, y, z, 0, w, w * .44, white, fade);
+        if (reserveTag(x, y, z, w) || selected || hovered) labels.put(Mark.Parking, x, y, z, 0, w, w * .44, white, fade * labelAlpha);
       }
-      if (!showcase && d.unit.state === "sleeping" && d.parked && !d.action) {
+      if (labelAlpha > 0 && !showcase && d.unit.state === "sleeping" && d.parked && !d.action) {
         const cycle = time * 1.7 + seed * 12, size = 1.32 + 1.58 * far;
-        labels.put(Mark.Sleep, x + 0.31 * Math.cos(cycle), roof + 1.09 + 0.21 * Math.sin(cycle), d.boat ? z - length*.34 : z, 0, size, size, white, fade * 0.96);
+        labels.put(Mark.Sleep, x + 0.31 * Math.cos(cycle), roof + 1.09 + 0.21 * Math.sin(cycle), d.boat ? z - length*.34 : z, 0, size, size, white, fade * 0.96 * labelAlpha);
       }
       const busted = !showcase && d.unit.state === "error" && d.parked && !d.action;
       if (busted) {
@@ -335,7 +347,7 @@ export function createEffects(scene: Scene, capacity: number) {
         add.put(Mark.Glow, x, ground, z, h, 7, 7, hue, 1.27);
         add.put(Mark.Flare, x, roof + 0.36, z, 0, 3.7, 2.4, hue, 1.56);
         const size = 1.58 + far * 1.64;
-        labels.put(Mark.Busted, x, roof + 1.53 + 0.14 * Math.cos(time * 4 + seed), z, 0, size, size, white, 1);
+        if (labelAlpha > 0) labels.put(Mark.Busted, x, roof + 1.53 + 0.14 * Math.cos(time * 4 + seed), z, 0, size, size, white, labelAlpha);
       }
       if (busted || d.dust > 0) {
         for (let i = 0; i < 3; i++) {

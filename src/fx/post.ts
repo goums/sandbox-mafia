@@ -3,7 +3,6 @@ import {
   type WebGLRenderer,
 } from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 const vertexShader = `
   varying vec2 vUv;
@@ -24,7 +23,7 @@ const filterShader = `
     if (!extract) return c;
     float peak = max(c.r, max(c.g, c.b));
     float chroma = (peak - min(c.r, min(c.g, c.b))) / max(.001, peak);
-    return c * smoothstep(.34, 1.06, peak) * (6. / (6. + peak)) * mix(.62, 1., chroma);
+    return c * smoothstep(.67, 1.24, peak) * (6. / (6. + peak)) * mix(.31, 1., chroma);
   }
 
   void main() {
@@ -34,45 +33,26 @@ const filterShader = `
   }
 `;
 
-const gradeShader = `
+const compositeShader = `
   uniform sampler2D image, bloom;
-  uniform vec2 pixel;
-  uniform float time, bloomStrength;
-  uniform bool lens;
+  uniform float bloomStrength;
   varying vec2 vUv;
 
   void main() {
-    vec2 radial = 2. * vUv - 1.;
-    float r2 = dot(radial, radial);
     vec3 c = texture2D(image, vUv).rgb;
-    if (lens) {
-      vec2 shift = radial * pixel * (.42 * r2);
-      c.r = texture2D(image, vUv + shift).r;
-      c.b = texture2D(image, vUv - shift).b;
-    }
     c += bloomStrength * texture2D(bloom, vUv).rgb;
-    float light = dot(c, vec3(.2126, .7152, .0722));
-    vec3 tint = mix(vec3(.94, 1.04, 1.06), vec3(1.075, .97, 1.025), smoothstep(.02, .95, light));
-    c = mix(vec3(light), c, 1.07) * tint;
-    c = max(c - .0012, 0.) * (1. - .26 * smoothstep(.22, 1.86, r2));
-    if (lens) {
-      vec2 seed = gl_FragCoord.xy + fract(time) * vec2(61., 97.);
-      float grain = fract(52.982 * fract(dot(seed, vec2(.06711056, .00583715)))) - .5;
-      c += grain * (.0034 + .017 * min(light, .6));
-    }
-    gl_FragColor = vec4(max(c, 0.), 1.);
+    gl_FragColor = vec4(c, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
-/** A linear HDR scene, soft-knee bloom pyramid, lens grade and filmic display transform. */
+/** Only the isolated neon highlights are downsampled. */
 export function createPost(renderer: WebGLRenderer) {
   const image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, resolveDepthBuffer: false });
   const target = () => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
-  const pyramid = [target(), target(), target(), target()];
-  const graded = target();
+  const pyramid = [target(), target(), target()];
   const quad = new FullScreenQuad();
-  const output = new OutputPass();
-  output.renderToScreen = true;
   const filter = {
     source: { value: image.texture }, stepUV: { value: new Vector2() }, extract: { value: true },
   };
@@ -84,13 +64,12 @@ export function createPost(renderer: WebGLRenderer) {
     transparent: true, blending: AdditiveBlending,
   });
   const grade = {
-    image: { value: image.texture }, bloom: { value: pyramid[0].texture }, pixel: { value: new Vector2() },
-    time: { value: 0 }, bloomStrength: { value: 0 }, lens: { value: true },
+    image: { value: image.texture }, bloom: { value: pyramid[0].texture }, bloomStrength: { value: 0 },
   };
   const composite = new ShaderMaterial({
-    uniforms: grade, vertexShader, fragmentShader: gradeShader, depthTest: false, depthWrite: false,
+    uniforms: grade, vertexShader, fragmentShader: compositeShader, depthTest: false, depthWrite: false,
   });
-  let steps = 4;
+  let steps = 3;
 
   function filterInto(src: WebGLRenderTarget, dest: WebGLRenderTarget, radius: number) {
     filter.source.value = src.texture;
@@ -106,18 +85,15 @@ export function createPost(renderer: WebGLRenderer) {
       if (image.samples !== samples) image.dispose();
       image.samples = samples;
       image.setSize(width, height);
-      graded.setSize(width, height);
-      grade.pixel.value.set(1 / width, 1 / height);
-      grade.lens.value = level < 2;
-      steps = level < 2 ? 4 : 3;
-      grade.bloomStrength.value = .46 / steps;
+      steps = level < 2 ? 3 : 2;
+      grade.bloomStrength.value = .15 / steps;
       let divisor = Math.max(2, level + 1);
       for (let i = 0; i < pyramid.length; i++) {
         pyramid[i].setSize(Math.max(1, Math.round(width / divisor)), Math.max(1, Math.round(height / divisor)));
         divisor *= 2;
       }
     },
-    render(time: number) {
+    render() {
       quad.material = down;
       filter.extract.value = true;
       filterInto(image, pyramid[0], .25 * image.width / pyramid[0].width);
@@ -130,21 +106,17 @@ export function createPost(renderer: WebGLRenderer) {
       for (let i = steps - 1; i > 0; i--) filterInto(pyramid[i], pyramid[i - 1], .78);
       renderer.autoClear = true;
 
-      grade.time.value = time;
       quad.material = composite;
-      renderer.setRenderTarget(graded);
+      renderer.setRenderTarget(null);
       quad.render(renderer);
-      output.render(renderer, image, graded, 0, false);
     },
     dispose() {
       for (const t of pyramid) t.dispose();
       image.dispose();
-      graded.dispose();
       down.dispose();
       up.dispose();
       composite.dispose();
       quad.dispose();
-      output.dispose();
     },
   };
 }

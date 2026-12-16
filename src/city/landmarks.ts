@@ -147,8 +147,7 @@ function junkyard(b: Batch, x: number, z: number) {
   b.box(x, 2.61, z - 26.63, 15.66, 5.19, 5.66, "#704635");
   b.box(x, 5.28, z - 26.63, 16.2, .34, 6.2, iron);
   b.face(x, 2.81, z - 23.73, 13.9, 2.2, b.art.shops.windows(7, "#ffa459", 1), 1);
-  b.face(x, 6.54, z - 23.21, 22, 4.62, b.art.shops.sign("No Man’s Land", amber, "poster"), 1.26, -.73);
-  b.face(x, 4.02, z - 20.78, 13.7, 1.91, b.art.shops.sign("Freelancers", "#e6b680", "club"), 1, -.73);
+  b.face(x, 6.54, z - 23.21, 26, 5.52, b.art.shops.sign("Freelancers", amber, "poster"), 1.26, -.86);
   b.area = 0;
 }
 
@@ -177,7 +176,7 @@ function casinoGarden(b: Batch, x: number, z: number, i: number, j: number, r: (
   const emblem = b.art.shops.tile(suit, c => {
     c.textAlign = "center"; c.textBaseline = "middle";
     c.scale(4, 1);
-    c.shadowBlur = 8; c.shadowColor = "#ffffff"; c.fillStyle = "#ffffff";
+    c.fillStyle = "#ffffff";
     c.font = "bold 132px serif"; c.fillText(suit, 64, 67, 124);
   });
   b.solid("disc", x, .3, z, 7, .52, 7, "#35283d");
@@ -245,7 +244,6 @@ function plaza(b: Batch, x: number, z: number) {
   for (let i = -13; i <= 13; i++) b.solid("gem", x + i * .55, 5.04, back + 8.94, .3, .3, .3, cream, 3.91, Effect.Marquee);
   const title = b.art.shops.tile("mafia", c => {
     c.fillStyle = "#100b24"; c.fillRect(0, 0, 512, 128);
-    c.shadowColor = magenta; c.shadowBlur = 12;
     c.strokeStyle = magenta; c.lineWidth = 5; c.strokeRect(8, 8, 496, 112);
     c.textAlign = "center"; c.textBaseline = "middle";
     c.font = "900 italic 83px Arial,sans-serif"; c.fillStyle = "#fff5e2";

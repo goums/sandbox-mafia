@@ -35,45 +35,12 @@ export function harborMaster(b: Batch, lot: Lot, h: number) {
   const { x, z } = lot;
   lighthouse(b, x - 4.26, h + .23, z - 3.29);
   b.box(x + 2.25, h + .78, z - 1.63, 7.6, .83, 8.3, navy);
-  b.emblem("boat", x + 2.22, h + 2.23, z - 1.45, 7.49, -1.32);
   for (const s of [-1, 1]) {
     b.box(x + s * 3.28, 1.88, z - 6.91, 4.48, 3.76, .28, navy);
     for (let k = -2; k <= 2; k++) b.box(x + s * 3.28 + k * .72, 2.55, z - 7.08, .58, 1.28, .13, ice, .62);
   }
   b.box(x, 4.2, z - 6.85, 12.6, .32, 1.72, steel);
   b.box(x, 4.22, z - 7.72, 12.67, .18, .12, ice, 1.82);
-}
-
-function netRack(b: Batch, x: number, z: number) {
-  const net = b.art.shops.tile("nets", c => {
-    c.strokeStyle = "#83a3b9"; c.lineWidth = 3;
-    for (let i = -12; i < 34; i++) for (const s of [-1, 1]) {
-      c.beginPath(); c.moveTo(i * 23, 0); c.lineTo(i * 23 + s * 138, 128); c.stroke();
-    }
-  });
-  for (const s of [-1, 1]) b.box(x + 1.83 * s, 1.29, z, .11, 2.62, .12, steel);
-  b.box(x, 2.57, z, 3.92, .14, .14, steel);
-  b.face(x, 1.47, z, 3.68, 2.08, net, .95, -.28);
-  for (let i = -2; i <= 2; i++) b.solid("gem", x + i * .72, 2.49, z, .32, .43, .32, i % 2 ? red : amber, .89);
-}
-
-/** A corrugated boathouse and loading yard, facing the water instead of a car park. */
-export function boatShed(b: Batch, x: number, z: number, roof: number, neon: string) {
-  for (let i = -6; i <= 6; i++) b.box(x + i * .92, roof + .15, z + 4.06, .084, .24, 5.73, steel);
-  for (const s of [-1, 1]) {
-    b.box(x + s * 3.57, roof + .38, z + 4.06, 2.68, .43, 3.73, navy);
-    for (let i = -1; i <= 1; i++) b.box(x + s * 3.57, roof + .66, z + 4.06 + i * 1.12, 2.51, .15, .79, neon, .54);
-  }
-  b.box(x, .12, z - 4.75, 13.47, .23, 4.72, "#53404a");
-  for (let i = -3; i <= 3; i++) b.pad(x, .25, z - 4.74 + i * .67, 13.5, .066, "#1a253e");
-  b.face(x, .27, z - 6.91, 12.7, .41, b.art.shops.hazard(), .74, -Math.PI / 2);
-  netRack(b, x - 4.16, z - 4.04);
-  for (let i = 0; i < 3; i++) {
-    const cx = x + 3.28 + (i % 2) * 1.56, cz = z - 4.17 - (i > 1 ? 1.51 : 0);
-    b.box(cx, .97, cz, 1.43, 1.47, 1.37, "#945837");
-    b.box(cx, 1.02, cz, .16, 1.54, 1.41, steel);
-  }
-  b.pool(x, .29, z - 3.64, 13, 8.3, neon, .24);
 }
 
 function crane(b: Batch, x: number, z: number, dir: number) {

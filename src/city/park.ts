@@ -118,6 +118,6 @@ export function park(b: Batch, x: number, z: number) {
     b.box(x + s * 8.25, 2.5, z + 26.6, .37, 5, .37, iron);
     b.box(x + s * 8.25, 2.13, z + 26.81, .13, 3.66, .08, mint, 1.32);
   }
-  b.face(x, 5.25, z + 27, 20.2, 4.54, b.art.shops.sign("SANDBOX PARK", mint), 1.38, -.78);
+  b.face(x, 5.25, z + 27, 24.3, 5.24, b.art.shops.sign("SANDBOX PARK", mint), 1.38, -.78);
   b.pool(x, .14, z + 26, 31, 12, mint, .34);
 }

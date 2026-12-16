@@ -1,42 +1,31 @@
-/** Night lighting, storm weather and an adaptive linear HDR post-processing pipeline. */
-import { ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight } from "three";
+import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight } from "three";
 import type { FxFactory } from "../contracts";
 import { createPost } from "./post";
-import { createRain } from "./rain";
-import { createSky } from "./sky";
 
-const resolution = [1.65, 1.25, .9, .72];
+const resolution = [1.65, 1.25, 1, 1];
 
 /** Install the night scene and take over the renderer until disposal. */
 export const createFx: FxFactory = ({ renderer, scene, camera }) => {
-  const { background, fog, environment, environmentIntensity } = scene;
+  const { background } = scene;
   const { toneMapping, toneMappingExposure, autoClear } = renderer;
   const pixelRatio = renderer.getPixelRatio();
   const autoReset = renderer.info.autoReset;
-  const haze = new Fog(0x322c61);
-  const hemi = new HemisphereLight(0xb3cdff, 0x552036);
-  const moon = new DirectionalLight(0xb8d7ff);
-  // A low key keeps the direct specular hotspot off the wet streets through the full orbit.
-  moon.position.set(-165, 56, 47);
-  const sky = createSky(renderer, moon.position);
-  const rain = createRain();
+  const hemi = new HemisphereLight(0xc9d9ff, 0x8a637c, 2.15);
+  const moon = new DirectionalLight(0xc0d5ff, 2.05);
+  moon.position.set(-140, 92, 64);
   const post = createPost(renderer);
-  scene.background = new Color(0x0b0c20);
-  scene.fog = haze;
-  scene.environment = sky.environment.texture;
-  scene.environmentIntensity = .8;
-  scene.add(hemi, moon, sky.dome, rain.mesh);
+  scene.background = new Color(0x151c2c);
+  scene.add(hemi, moon);
   renderer.info.autoReset = false;
   renderer.autoClear = true;
   renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = .96;
 
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const quality = new URLSearchParams(location.search).get("quality");
   const pinned = quality === "low" ? 3 : quality === "medium" ? 1 : quality === "high" ? 0 : null;
   let level = pinned ?? 0;
   let width = 1, height = 1;
   let elapsed = 0, frames = 0, fastWindows = 0;
-  let nextStrike = 20 + Math.random() * 20, strike = -10;
 
   function resize(w: number, h: number) {
     width = w;
@@ -44,7 +33,6 @@ export const createFx: FxFactory = ({ renderer, scene, camera }) => {
     const ratio = Math.min(devicePixelRatio || 1, resolution[level]);
     renderer.setDrawingBufferSize(w, h, ratio);
     post.resize(Math.max(1, renderer.domElement.width), Math.max(1, renderer.domElement.height), level);
-    rain.resize(w, h, level);
     elapsed = frames = fastWindows = 0;
   }
 
@@ -65,37 +53,18 @@ export const createFx: FxFactory = ({ renderer, scene, camera }) => {
   return {
     get level() { return level; },
     resize,
-    render(dt, time) {
+    render(dt) {
       adapt(dt);
-      // Follow the ground focus rather than fogging the entire city when zooming out.
-      const distance = camera.position.y / Math.max(.1, camera.matrixWorld.elements[9]);
-      haze.near = .82 * distance;
-      haze.far = 1.56 * distance + 80;
-      if (time >= nextStrike) {
-        strike = time;
-        nextStrike = time + 20 + Math.random() * 20;
-      }
-      const age = time - strike;
-      const flash = reducedMotion.matches || age > 1 ? 0 : Math.exp(-age * 6.5);
-      moon.intensity = 1.7 + 3.2 * flash;
-      hemi.intensity = 2.19 + 1.7 * flash;
-      renderer.toneMappingExposure = .96 + .27 * flash;
-      sky.dome.position.copy(camera.position);
-      sky.uniforms.time.value = rain.time.value = time;
-      sky.uniforms.flash.value = flash;
-      rain.mesh.visible = !reducedMotion.matches && level < 3;
       renderer.info.reset();
       renderer.setRenderTarget(post.image);
       renderer.render(scene, camera);
-      post.render(time);
+      post.render();
     },
     dispose() {
       hemi.removeFromParent();
       moon.removeFromParent();
-      sky.dispose();
-      rain.dispose();
       post.dispose();
-      Object.assign(scene, { background, fog, environment, environmentIntensity });
+      scene.background = background;
       renderer.info.autoReset = autoReset;
       renderer.autoClear = autoClear;
       renderer.setPixelRatio(pixelRatio);

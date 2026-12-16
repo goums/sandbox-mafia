@@ -134,7 +134,7 @@ export class Driver {
   fade = 1;
   dust = 0;
   cold = false;
-  action: "rival" | "victim" | "spin" | null = null;
+  action: "rival" | "victim" | "spin" | "skirmish" | null = null;
   cooldown = 0;
   private expires = 0;
   private fadeWindow = 0;
@@ -176,8 +176,12 @@ export class Driver {
     if (this.cold && !this.action && !this.removed) this.fade = clamp((this.expires - now) / this.fadeWindow, 0, 1);
   }
 
+  relocated(slot: UnitSlot, home: Safehouse) {
+    return slot.x !== this.slot.x || slot.z !== this.slot.z || slot.heading !== this.slot.heading || home.id !== this.home.id;
+  }
+
   sync(unit: Unit, slot: UnitSlot, home: Safehouse, layout: CityLayout, showcase: boolean) {
-    const moved = slot.x !== this.slot.x || slot.z !== this.slot.z || slot.heading !== this.slot.heading || home.id !== this.home.id;
+    const moved = this.relocated(slot, home);
     const changed = unit.state !== this.unit.state;
     this.slot = slot;
     this.home = home;
