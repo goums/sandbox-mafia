@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Motor Pool · Port Vesper</title>
+    <link rel="icon" href="boss.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: radial-gradient(ellipse at 50% 10%, #29374e 0, #11192a 64%, #090f1c);
+        color: #fff0d2;
+        min-height: 100vh;
+        margin: 0;
+        padding: 24px 4vw 14px;
+        font:
+          15px Arial,
+          sans-serif;
+      }
+      header,
+      main,
+      footer {
+        max-width: 1720px;
+        margin: auto;
+      }
+      header,
+      nav,
+      article,
+      button,
+      h1 {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 3px double #bd8f56;
+        padding-bottom: 15px;
+      }
+      h1 {
+        font: bold clamp(27px, 2.8vw, 50px) Georgia;
+        gap: 16px;
+        margin: 0;
+        letter-spacing: -1px;
+      }
+      h1 img {
+        width: clamp(58px, 5.4vw, 88px);
+      }
+      small,
+      button,
+      a {
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font: 700 11px Arial;
+        letter-spacing: 2px;
+        color: #f5bf67;
+      }
+      small {
+        display: block;
+        margin-bottom: 5px;
+      }
+      nav {
+        border: 1px solid #a48256;
+        padding: 4px;
+        border-radius: 5px;
+        background: #101726;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        border-radius: 3px;
+        padding: 12px 14px;
+        cursor: pointer;
+        color: #c5cada;
+      }
+      button:hover {
+        color: white;
+      }
+      button[aria-pressed='true'] {
+        color: #131626;
+        background: #f5bf67;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border-bottom: 3px double #bd8f56;
+      }
+      article {
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        padding: 4px 0 20px;
+        border-bottom: 1px solid #c5a27f3d;
+        cursor: pointer;
+      }
+      canvas {
+        width: 100%;
+        height: clamp(154px, calc((100vh - 402px) / 3), 272px);
+        object-fit: contain;
+      }
+      article:before {
+        position: absolute;
+        content: '';
+        inset: 5% 2% 20%;
+        background: radial-gradient(ellipse at 50% 63%, var(--color), transparent 69%);
+        opacity: 0.2;
+        z-index: -1;
+      }
+      article:hover:before {
+        opacity: 0.36;
+      }
+      h2 {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 18px;
+        margin: -5px 0 6px;
+      }
+      i {
+        width: 25px;
+        height: 25px;
+        padding: 3px;
+        display: grid;
+        place-items: center;
+        border-radius: 4px;
+      }
+      i img {
+        width: 19px;
+        height: 19px;
+        object-fit: contain;
+      }
+      em {
+        font: italic 16px Georgia;
+        color: #d7bd97;
+      }
+      footer {
+        text-align: center;
+        color: #97a6be;
+        font-size: 11px;
+        padding: 16px 0;
+      }
+      @media (max-width: 990px) {
+        main {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        header {
+          flex-wrap: wrap;
+        }
+      }
+      @media (max-width: 580px) {
+        main {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        a {
+          display: none;
+        }
+        button {
+          font-size: 10px;
+          padding: 9px;
+        }
+        canvas {
+          height: 124px;
+        }
+        h2 {
+          font-size: 15px;
+        }
+        em {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <img src="boss.svg" alt="" /><span
+          ><small>Port Vesper &nbsp; / &nbsp; 15 families</small>Motor Pool</span
+        >
+      </h1>
+      <nav>
+        <button>Compact</button><button aria-pressed="true">Signature</button><button>Touring</button>
+      </nav>
+      <a href="./">Back to the city →</a>
+    </header>
+    <main></main>
+    <footer>Not affiliated with any provider; logos are trademarks of their owners.</footer>
+    <script type="module" src="motor-pool.js"></script>
+  </body>
+</html>

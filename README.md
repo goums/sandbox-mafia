@@ -1,6 +1,6 @@
 # Sandbox Mafia · Port Vesper
 
-[Watch the live city](https://goums.github.io/sandbox-mafia/) · [Play the demo](https://goums.github.io/sandbox-mafia/?demo=1) · [300-unit stress test](https://goums.github.io/sandbox-mafia/?demo=1&size=300)
+[Watch the live city](https://goums.github.io/sandbox-mafia/) · [Play the demo](https://goums.github.io/sandbox-mafia/?demo=1) · [Motor Pool](https://goums.github.io/sandbox-mafia/motor-pool.html) · [300-unit stress test](https://goums.github.io/sandbox-mafia/?demo=1&size=300)
 
 An isometric, read-only RTS view of anonymous cloud sandbox activity. Fifteen families split the city. Each car or launch is one sandbox; CPU and RAM set its size. Running units grow the family’s territory and headquarters. Boat operates on the water at Pier 9.
 
@@ -29,6 +29,12 @@ The two default feeds are `https://feed.ci-router.com/feed.json` and `https://fe
 
 `npm test` checks the feed and simulation. `npm start` serves the game. `npm run build` writes `dist/`, optionally overriding the defaults with a whitespace-separated `ACTIVITY_FEEDS` list of HTTPS URLs. Pushes to `main` run tests and deploy that static directory via GitHub Actions. The prior version is preserved on `v1-archive`.
 
-The city artwork, vehicles, HUD, iconography and synthesized effects are original. Rendering uses layered Canvas 2D with cached scenery, depth-sorted traffic and a lower-detail path at distance or on slower displays. Provider marks are loaded at runtime; see [LOGOS.md](LOGOS.md).
+## Art and rendering
+
+Port Vesper uses original Blender models rendered by Cycles for the game's fixed isometric view. The city, headquarters and vehicle views are baked separately. The browser composites the resulting WebP layers in depth order with live traffic, lights and combat effects. It doesn't require WebGL, a GPU or Blender to play. See the [studio](studio/README.md) for editable scene sources and baking instructions.
+
+Open `motor-pool.html` to compare all 15 families' compact, signature and touring models. Click a vehicle to see the reverse angle. Boat's cars appear only in the showroom; its units are launches on the water in the game.
+
+The HUD, iconography and synthesized effects are original. Provider marks are loaded at runtime; see [LOGOS.md](LOGOS.md).
 
 Not affiliated with any provider; logos are trademarks of their owners.

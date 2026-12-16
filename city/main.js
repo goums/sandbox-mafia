@@ -276,7 +276,13 @@ $('#live').onclick = () => {
 $('#demo').onclick = () => {
   if (!sample) switchMode(true)
 }
-view.setup(streets, openUnit, openFamily, close)
+try {
+  await view.setup(streets, openUnit, openFamily, close)
+  $('#curtain').remove()
+} catch (error) {
+  $('#curtain span').textContent = 'The city could not load. Reload to retry.'
+  throw error
+}
 switchMode(params.get('demo') === '1', true)
 let last = performance.now()
 function frame(now) {

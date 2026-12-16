@@ -1,6 +1,22 @@
 * {
   box-sizing: border-box;
 }
+#curtain {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #263558, #0b1529);
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  color: #ffdf9e;
+  font: bold 14px Georgia;
+  letter-spacing: 2px;
+}
+#curtain img {
+  width: 112px;
+}
 :root {
   --gold: #f5bf67;
   --paper: #fff0d2;

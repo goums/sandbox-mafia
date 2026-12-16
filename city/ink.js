@@ -81,32 +81,6 @@ export class Pen {
       width,
     )
   }
-  box(x, y, w, d, z, h, top, left, right, edge = ink, lw = 1.25) {
-    const t = z + h
-    this.face(
-      left,
-      [
-        [x, y + d, z],
-        [x + w, y + d, z],
-        [x + w, y + d, t],
-        [x, y + d, t],
-      ],
-      edge,
-      lw,
-    )
-    this.face(
-      right,
-      [
-        [x + w, y, z],
-        [x + w, y + d, z],
-        [x + w, y + d, t],
-        [x + w, y, t],
-      ],
-      edge,
-      lw,
-    )
-    this.slab(x, y, w, d, t, top, edge, lw)
-  }
   disc(x, y, r, color, ry = r, edge, lw = 1) {
     const c = this.c
     c.beginPath()
@@ -131,18 +105,6 @@ export class Pen {
     g.addColorStop(1, color + '00')
     c.fillStyle = g
     c.fillRect(-r, -r, r * 2, r * 2)
-    c.restore()
-  }
-  label(x, y, h, side, text, width, size, color) {
-    const c = this.c
-    c.save()
-    c.translate(...xy(x, y, h))
-    c.transform(1, side * slope, 0, 1, 0, 0)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.fillStyle = color
-    c.font = `1000 ${size}px Arial,sans-serif`
-    c.fillText(text, 0, 0, width)
     c.restore()
   }
 }

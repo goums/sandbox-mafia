@@ -4,6 +4,7 @@ import { district, height, sea, islandRoads, ordered, center } from './town.js'
 import { vehicle, marker } from './vehicles.js'
 import { clamp, drawFight } from './action.js'
 import { mark } from './logos.js'
+import { loadArt } from './assets.js'
 
 const get = (id) => document.getElementById(id)
 const map = get('mini')
@@ -14,8 +15,7 @@ const miniScale = 0.064
 const bright = (f) => mix(f.color, '#ffffff', 0.3)
 const cache = new Map()
 const layers = Array.from({ length: 8 }, () => [])
-const water = paper(4200, 2600, 0.65, sea)
-const streetscape = paper(3000, 2200, 1, islandRoads)
+let water, streetscape
 const cam = { x: 0, y: 0, z: 1 }
 let w,
   h,
@@ -59,7 +59,12 @@ function focus(x, y, z, panel = true) {
   move(x + (panel && !small ? 163 / z : 0), y + (panel && small ? (h * 0.21) / z : 0), z)
 }
 export function locate(f) {
-  focus(f.x, f.y + (f.id === 'boat' ? 57 : -30), Math.min(1.95, Math.max(0.94, (w - 300) / 640), h / 505))
+  const dock = f.id === 'boat'
+  focus(
+    f.x - (dock ? 76 : 0),
+    f.y + (dock ? 17 : -30),
+    Math.min(1.95, Math.max(0.94, (w - 300) / (dock ? 810 : 640)), h / (dock ? 620 : 505)),
+  )
 }
 export function follow(key, streets) {
   const car = streets.cars.get(key)
@@ -178,7 +183,7 @@ function paint(world) {
       c.restore()
       layers[f.i + f.j].push({ layer: item.layer, left, top, split })
     } else layers[f.i + f.j].push({ f, canvas: item.canvas })
-    const hq = height(f, count) + (['munito', 'luxor', 'instabox', 'orble', 'boat'].includes(f.id) ? 55 : 45)
+    const hq = height(f, count) + 13
     if (y - hq * cam.z < 38) tag.hidden = true
     tag.style.transform = `translate(${Math.round(x)}px,${Math.round(y - hq * cam.z)}px)`
   }
@@ -209,6 +214,7 @@ export function render(world, streets, t, dt, selected) {
   }
   const c = traffic.getContext('2d'),
     p = new Pen(c)
+  p.density = cam.z * dpr
   bind(c)
   const cheap = low || cam.z < 0.65
   const flashing = new Map(streets.fights.filter((e) => e.key).map((e) => [e.key, e]))
@@ -242,7 +248,7 @@ export function render(world, streets, t, dt, selected) {
         marker(
           p,
           x,
-          y - 31 * size,
+          y - (car.family.index === 2 || car.family.index === 14 || car.family.index === 0 ? 41 : 33) * size,
           state,
           car.family.color,
           t,
@@ -262,8 +268,8 @@ export function render(world, streets, t, dt, selected) {
   }
   if (!cheap) {
     const boat = families[0]
-    const x = boat.x - 88,
-      y = boat.y - 137
+    const x = boat.x - 84,
+      y = boat.y - 181
     c.save()
     c.translate(x, y)
     c.rotate(0.87 + 0.52 * Math.sin(t * 0.37))
@@ -284,7 +290,10 @@ export function render(world, streets, t, dt, selected) {
   }
 }
 
-export function setup(streets, openUnit, openFamily, close) {
+export async function setup(streets, openUnit, openFamily, close) {
+  await loadArt()
+  water = paper(4200, 2600, 1, sea)
+  streetscape = paper(3000, 2200, 1, islandRoads)
   resize()
   home()
   Object.assign(cam, goal)
