@@ -1,7 +1,6 @@
 import "./style.css";
 import { createGame, type Game } from "./game";
-import { DemoFleet } from "./fleet/demo";
-import { fetchLocal } from "./fleet/local";
+import { createDemoSource, probeLocalSource, type FleetSource, type FleetUpdate, type Statuses } from "./fleet/source";
 import { createBoard } from "./ui/board";
 import { renderRap } from "./ui/rap";
 import { createRadar } from "./ui/radar";
@@ -10,8 +9,7 @@ import { createAudio } from "./audio";
 import { createBlips } from "./ui/blips";
 import { DEFAULT_PARKED_MINUTES, parkedInfo, visibleUnits } from "./parked";
 import { speak, isMuted, setMuted } from "./voice";
-import type { GangStatus } from "./contracts";
-import { GANG_IDS, type FleetSnapshot, type ProviderId, type Unit } from "./types";
+import { GANG_IDS, type ProviderId, type Unit } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -23,8 +21,9 @@ let showRetired = false;
 let retiredCount = 0;
 let selectedId: string | null = null;
 let mode: "demo" | "live" = "demo";
-let snapshot: FleetSnapshot | undefined;
-let statuses: Partial<Record<ProviderId, GangStatus>> = {};
+let update: FleetUpdate = { units: [], statuses: {} };
+let statuses: Statuses = {};
+let source: FleetSource | undefined;
 const stored = (k: string) => localStorage.getItem(k);
 let parkedMinutes = Number(stored("mafia-parked-min")) || 0;
 let serverParked = DEFAULT_PARKED_MINUTES;
@@ -78,18 +77,12 @@ function select(id: string | null) {
   say(u);
 }
 
-function statusesFrom(s?: FleetSnapshot): Partial<Record<ProviderId, GangStatus>> {
-  const out: Partial<Record<ProviderId, GangStatus>> = {};
-  for (const p of s?.providers ?? []) out[p.id] = p.state === "not-configured" ? "dormant" : p.state === "ok" || p.state === "loading" ? "active" : "error";
-  return out;
-}
-
 function apply() {
   const now = Date.now();
   const minutes = effectiveParked();
   shown = visibleUnits(all, minutes, now, showRetired);
   const parkedCount = shown.filter((u) => parkedInfo(u, minutes, now)?.kind === "parked").length;
-  const stoppedTotal = snapshot ? snapshot.providers.reduce((n, p) => n + p.stopped, 0) : all.filter((u) => u.state === "stopped").length;
+  const stoppedTotal = update.stoppedTotal ?? all.filter((u) => u.state === "stopped").length;
   retiredCount = Math.max(0, stoppedTotal - parkedCount);
   if (selectedId && !shown.some((u) => u.id === selectedId)) select(null);
   game.setOptions({ parkedMinutes: minutes, shootouts });
@@ -114,7 +107,7 @@ function renderBar() {
     <button id="b-set" class="${$("settings").hidden ? "" : "on"}" title="Parked window, shootouts">SETTINGS</button>
     <a href="https://github.com/goums/sandbox-mafia" target="_blank" rel="noopener">SOURCE</a>`;
   $("b-over").onclick = () => game.overview();
-  $("b-ret").onclick = () => { showRetired = !showRetired; apply(); if (live) void pollLive(); };
+  $("b-ret").onclick = () => { showRetired = !showRetired; apply(); refreshSource(); };
   $("b-mute").onclick = () => { setMuted(!isMuted()); audio.setMuted(isMuted()); renderBar(); };
   $("b-set").onclick = () => { $("settings").hidden = !$("settings").hidden; renderSettings(); renderBar(); };
 }
@@ -128,7 +121,7 @@ function renderSettings() {
     <p>A sandbox that stopped recently stays as a dimmed parked car or a tied-up boat for this long, then fades out. Older ones are under "+N retired". Server default: SANDBOXMAFIA_PARKED_MINUTES.</p>
     <label>Shutdown shootouts <input id="s-shoot" type="checkbox" ${shootouts ? "checked" : ""}></label>
     <p>When a sandbox stops, a rival pulls up for a short cartoon shootout before it parks. Sound follows the SOUND button.</p>`;
-  $<HTMLSelectElement>("s-park").onchange = (e) => { parkedMinutes = Number((e.target as HTMLSelectElement).value); localStorage.setItem("mafia-parked-min", String(parkedMinutes)); apply(); if (live) void pollLive(); };
+  $<HTMLSelectElement>("s-park").onchange = (e) => { parkedMinutes = Number((e.target as HTMLSelectElement).value); localStorage.setItem("mafia-parked-min", String(parkedMinutes)); apply(); refreshSource(); };
   $<HTMLInputElement>("s-shoot").onchange = (e) => { shootouts = (e.target as HTMLInputElement).checked; localStorage.setItem("mafia-shootouts", shootouts ? "1" : "0"); apply(); };
 }
 addEventListener("keydown", (e) => { if (e.key === "Home") game.overview(); if (e.key === "Escape") { select(null); $("settings").hidden = true; renderBar(); } });
@@ -137,7 +130,7 @@ function setBadge() {
   const el = $("mode");
   if (mode === "demo") { el.className = "badge demo"; el.textContent = "DEMO · FAKE GANGS"; }
   else {
-    const ok = snapshot?.providers.filter((p) => p.state === "ok").length ?? 0, conf = snapshot?.providers.filter((p) => p.configured).length ?? 0;
+    const ok = update.families?.ok ?? 0, conf = update.families?.configured ?? 0;
     el.className = "badge live"; el.textContent = `LIVE · LOCAL · ${ok}/${conf} FAMILIES IN TOWN`;
   }
 }
@@ -150,24 +143,16 @@ function gate(show: boolean) {
   el.querySelector("button")!.addEventListener("click", (e) => { void navigator.clipboard?.writeText(ONE_LINER); (e.target as HTMLElement).textContent = "Copied"; });
 }
 
-let demo: DemoFleet | undefined;
-let live = false;
-let demoTimer: number | undefined, liveTimer: number | undefined;
-
-function startDemo() {
-  mode = "demo"; live = false;
-  demo = new DemoFleet(Number(params.get("seed")) || 1931, Number(params.get("scale")) || 1);
-  all = demo.snapshot(); snapshot = undefined; statuses = {};
+function receive(next: FleetUpdate) {
+  update = next; all = next.units; statuses = next.statuses; serverParked = next.parkedMinutes ?? serverParked;
   setBadge(); apply();
-  if (params.get("churn") !== "0") demoTimer = window.setInterval(() => { all = demo!.tick(); apply(); }, 3500);
-  if (params.get("shutdowns") !== "0" && params.get("churn") !== "0") window.setInterval(() => { all = demo!.shutdown(); apply(); }, Number(params.get("shutdown")) * 1000 || 20000);
 }
 
-async function pollLive() {
-  const s = await fetchLocal(showRetired, effectiveParked());
-  if (!s) { toast("Lost the local server. Retrying..."); return; }
-  snapshot = s; all = s.units; statuses = statusesFrom(s); serverParked = s.parkedMinutes ?? serverParked;
-  setBadge(); apply();
+const refreshSource = () => source?.refresh({ retired: showRetired, parkedMinutes: effectiveParked() });
+
+function useSource(next: FleetSource) {
+  source?.stop(); source = next; mode = next.kind;
+  next.start(receive);
 }
 
 function startLineup() {
@@ -186,17 +171,15 @@ function startLineup() {
 async function boot() {
   if (params.get("lineup") === "1") { startLineup(); return; }
   const forceDemo = params.get("demo") === "1";
-  const local = forceDemo ? null : await fetchLocal(false, parkedMinutes || undefined);
+  const local = forceDemo ? null : await probeLocalSource({ retired: false, parkedMinutes });
   if (local) {
-    mode = "live"; live = true; snapshot = local; all = local.units; statuses = statusesFrom(local); serverParked = local.parkedMinutes ?? serverParked; setLogoBase("./logo");
-    setBadge(); apply(); gate(false);
-    liveTimer = window.setInterval(() => void pollLive(), 5000);
-    if (!local.units.length) toast("The city is quiet. No sandboxes are running right now.");
+    setLogoBase("./logo"); useSource(local.source); gate(false);
+    if (!local.first.units.length) toast("The city is quiet. No sandboxes are running right now.");
   } else {
-    startDemo(); gate(!forceDemo || params.get("gate") === "1");
+    useSource(createDemoSource({ seed: Number(params.get("seed")) || 1931, scale: Number(params.get("scale")) || 1, churn: params.get("churn") !== "0", shutdowns: params.get("shutdowns") !== "0", shutdownSeconds: Number(params.get("shutdown")) || 20 }));
+    gate(!forceDemo || params.get("gate") === "1");
   }
   game.rig.overview(true);
   (window as unknown as { __mafia: unknown }).__mafia = { game, select, get units() { return shown; }, stats: () => game.stats() };
 }
 void boot();
-void demoTimer; void liveTimer;
