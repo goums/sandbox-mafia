@@ -23,7 +23,7 @@ export interface Game {
   focusUnit(id: string): void;
   focusTurf(id: TurfId): void;
   overview(): void;
-  /** Lineup render mode: park one unit per entry side by side on the street south of the plaza, frozen in showcase pose. Pass null to leave. Returns each unit's slot position. */
+  /** Lineup render mode: park one unit per entry in two rows on the freelancers' yard, frozen in showcase pose. Pass null to leave. Returns each unit's slot position. */
   setLineup(list: Unit[] | null): Array<{ id: string; x: number; z: number }>;
   positionOf(id: string): { x: number; y: number; z: number } | undefined;
   /** Frame callback with the camera rig, after the scene updated */
@@ -71,6 +71,7 @@ export function createGame(opts: GameOptions): Game {
   const ro = new ResizeObserver(resize);
   ro.observe(opts.container);
   resize();
+  rig.overview(true);
 
   let raf = 0, last = performance.now(), t0 = last, frames = 0, fps = 60, acc = 0;
   const loop = (now: number) => {
@@ -105,13 +106,13 @@ export function createGame(opts: GameOptions): Game {
     overview: () => rig.overview(),
     setLineup(list) {
       if (!list) { units.setShowcase?.(false); units.setUnits(latest, layout); return []; }
-      const perRow = Math.ceil(list.length / 2), spacing = 4.9, z0 = -33 - 1.9;
-      const placed = list.map((u, i) => { const row = i < perRow ? 0 : 1, k = row ? i - perRow : i; return { id: u.id, x: (k - (perRow - 1) / 2) * spacing, z: z0 + row * 3.8 }; });
-      const bySlot = new Map(placed.map((p) => [p.id, { unitId: p.id, houseId: "lineup", x: p.x, z: p.z, heading: Math.PI / 2, index: 0 }] as const));
+      const perRow = Math.ceil(list.length / 2), spacing = 9.2, rowGap = 13;
+      const placed = list.map((u, i) => { const row = i < perRow ? 0 : 1, k = row ? i - perRow : i, n = row ? list.length - perRow : perRow; return { id: u.id, x: (k - (n - 1) / 2) * spacing, z: -9 + row * rowGap }; });
+      const bySlot = new Map(placed.map((p) => [p.id, { unitId: p.id, houseId: "lineup", x: p.x, z: p.z, heading: 0.55, index: 0 }] as const));
       const lineupLayout: CityLayout = { ...layout, slotOf: (id) => bySlot.get(id), houseOf: () => undefined };
       units.setShowcase?.(true);
       units.setUnits(list, lineupLayout);
-      rig.flyTo(0, -33, 42);
+      rig.flyTo(0, 0, 62, true);
       return placed;
     },
     positionOf: (id) => { const p = units.positionOf(id); return p && { x: p.x, y: p.y, z: p.z }; },

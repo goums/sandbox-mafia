@@ -13,7 +13,7 @@ export interface CameraRig {
   resize(width: number, height: number): void;
   /** Frame the whole city */
   overview(snap?: boolean): void;
-  flyTo(x: number, z: number, distance?: number): void;
+  flyTo(x: number, z: number, distance?: number, snap?: boolean): void;
   setBounds(layout: CityLayout): void;
   /** Ray under a client position */
   rayAt(clientX: number, clientY: number): Raycaster;
@@ -86,7 +86,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, onClick: (ray: Raycas
       tx = 0; tz = 0; tyaw = 0; td = fitDistance(); maxDist = Math.max(maxDist, td * 1.15);
       if (snap) { x = 0; z = 0; yaw = 0; dist = td; pose(); }
     },
-    flyTo(px, pz, d = 60) { isOverview = false; tx = px; tz = pz; td = clamp(d, minDist, maxDist); },
+    flyTo(px, pz, d = 60, snap = false) { isOverview = false; tx = px; tz = pz; td = clamp(d, minDist, maxDist); if (snap) { x = tx; z = tz; dist = td; pose(); } },
     setBounds(layout) { bounds = layout.bounds; maxDist = Math.max(520, fitDistance() * 1.15); if (isOverview) td = fitDistance(); },
     rayAt,
     project(px, py, pz) {

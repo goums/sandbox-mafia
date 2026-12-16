@@ -139,8 +139,8 @@ function startLineup() {
   board.update(shown); radar.set(game.layout, shown, () => undefined);
   const placed = game.setLineup(fleet);
   const labels = placed.map((p) => { const el = document.createElement("div"); el.className = "lineup-label"; const g = GANGS[p.id.split(":")[0] as ProviderId]; el.style.setProperty("--c", g.palette.neon); el.innerHTML = `<b>${g.name}</b><small>${g.provider}</small>`; $("hud").appendChild(el); return { el, p }; });
-  game.onFrame(() => { for (const { el, p } of labels) { const s = game.rig.project(p.x, 0.2, p.z + 4.4); if (s) { el.style.left = `${s.x}px`; el.style.top = `${s.y}px`; } } });
-  $("gate").hidden = true; $("rap").hidden = true;
+  game.onFrame(() => { for (const { el, p } of labels) { const s = game.rig.project(p.x, 0.2, p.z + 5.4); if (s) { el.style.left = `${s.x}px`; el.style.top = `${s.y}px`; } } });
+  $("gate").hidden = true; $("rap").hidden = true; document.body.classList.add("lineup");
   (window as unknown as { __mafia: unknown }).__mafia = { game, select, get units() { return shown; }, stats: () => game.stats() };
 }
 
