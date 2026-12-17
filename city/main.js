@@ -24,20 +24,17 @@ const icons = {
   down: '<path d="M2 6l7 7 4-4 9 10m-8 0h8v-8"/>',
   crash: '<path d="M3 18l4-5-5-6 8 2 3-7 2 7 7-2-5 7 4 5-8-3-4 6v-6z"/>',
 }
-const pistol =
-  '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 8h2V6h2v2h8V7h2v5h-4l-1 4H6l-1 4H1l2-8H1zm6 4-.6 2.5H9L9.6 12z"/>'
-const rifle =
-  '<path fill="currentColor" stroke="none" d="M2 10h6l2-1h12v1h9V9h3v4H22v1h-7l-1 4h-3l1-4H8l-6 2z"/><circle cx="19" cy="16" r="2.4" fill="currentColor" stroke="none"/>'
-const reticle = '<circle cx="18" cy="12" r="9"/><path d="M18 1v4m0 14v4M4 12h7m14 0h7"/>'
 const duels = {
-  fight: `<g transform="rotate(32 18 12)">${rifle}</g><g transform="translate(36 0) scale(-1 1) rotate(32 18 12)">${rifle}</g>`,
-  gun: `${pistol}<g transform="translate(36 0) scale(-1 1)">${pistol}</g><path d="m16 3 2 3 2-3m-2 7v1m-2 6 2-3 2 3"/>`,
-  target: `${reticle}<circle cx="18" cy="12" r="4.4"/><circle cx="18" cy="12" r="1" fill="currentColor"/>`,
-  skull: `${reticle}<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M14.5 15a5.7 5.7 0 1 1 7 0v2.5h-2V16h-1v1.5h-1V16h-1v1.5h-2zM14 10l3 1v2h-2zm8 0-3 1v2h2z"/>`,
-  launch: `<circle cx="10" cy="5" r="3"/><path d="M10 8v13M5 10h10M2 14q1 6 8 7 7-1 8-7M2 17v-3l3 1m10 0 3-1v3"/><g transform="translate(18 -1)">${pistol}</g>`,
+  fight: '<path d="M3 8h18l-5-5M21 16H3l5 5"/>',
+  gun: '<path d="M3 6h18v5H10l-2 8H3l2-8H3zm7 5v4h4l1-4M7 6v2"/>',
+  target: '<circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>',
+  skull:
+    '<path d="M7 16a8 8 0 1 1 10 0v5H7zm3 5v-3m4 3v-3"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/>',
+  launch:
+    '<circle cx="12" cy="5" r="3"/><path d="M12 8v13M7 11h10M3 14q1 6 9 7 8-1 9-7M3 18v-4l4 1m10 0 4-1v4"/>',
 }
 const icon = (id) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id]}</svg>`
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id] ?? duels[id]}</svg>`
 const $ = (s) => document.querySelector(s)
 document
   .querySelectorAll('[data-icon]')
@@ -86,17 +83,17 @@ function notice({ f, kind, label, detail, key, scene, rival }) {
   row.className = 'bulletin'
   row.dataset.kind = kind
   row.style.setProperty('--color', mix(f.color, '#ffffff', 0.33))
+  const text = rival
+    ? `${f.name} ${kind === 'target' || kind === 'skull' ? '→' : 'vs.'} ${rival.name}`
+    : detail
+      ? `${f.name} · ${detail}`
+      : f.name
+  const copy = `<span><strong>${label}</strong><small>${text}</small></span>`
   if (rival) {
     row.classList.add('duel')
-    row.style.setProperty('--rival', kind === 'skull' ? '#ff907d' : mix(rival.color, '#ffffff', 0.33))
     row.ariaLabel = `${f.name} → ${rival.name}: ${label}`
-    row.innerHTML = `<span>${mark(f)}<small>${f.name}</small></span>
-      <span><svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${duels[kind]}</svg><strong>${label}</strong></span>
-      <span>${mark(rival)}<small>${rival.name}</small></span>`
-  } else {
-    const text = detail ? `${f.name} · ${detail}` : f.name
-    row.innerHTML = `${icon(kind)}<span><strong>${label}</strong><small>${text}</small></span>${mark(f)}`
-  }
+    row.innerHTML = `${mark(f)}${icon(kind)}${mark(rival)}${copy}`
+  } else row.innerHTML = `${icon(kind)}${copy}${mark(f)}`
   row.onclick = () => {
     close()
     if (scene) view.showFight(scene)
