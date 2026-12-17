@@ -193,63 +193,117 @@ function fountain(p, e, a) {
   c.drawImage(assets.hydrant, -8, -14, 16, 23)
   c.restore()
 }
+function volume(p, x, y, frame, scale = 1, stretch = 1) {
+  const w = 237 * scale,
+    h = 284 * scale * stretch
+  p.c.drawImage(
+    assets.fireball,
+    (frame % 8) * 320,
+    Math.floor(frame / 8) * 384,
+    320,
+    384,
+    x - w / 2,
+    y - (h * 315) / 384,
+    w,
+    h,
+  )
+}
+
+function debris(p, x, y, t) {
+  const c = p.c
+  for (let i = 1; i <= 74; i++) {
+    const angle = 2.4 * i,
+      distance = 53 + 117 * noise(i + 3)
+    const q = t / (0.44 + 0.89 * noise(i + 49))
+    if (q >= 1.62) continue
+    const arc = (a) => {
+      const phase = a < 1 ? a : a < 1.42 ? a - 1 : a - 1.42
+      const period = a < 1 ? 1 : a < 1.42 ? 0.42 : 0.2
+      const height = (180 + noise(i + 30) * 350) * phase * (period - phase)
+      const d = distance * (1 - Math.exp(-1.85 * a))
+      return [x + Math.cos(angle) * d, y + Math.sin(angle) * d * 0.51 - height]
+    }
+    const [u, v] = arc(q)
+    c.save()
+    c.globalAlpha *= clamp((1.62 - q) * 2)
+    if (i % 6) {
+      const tail = arc(Math.max(0, q - 0.043))
+      p.line('#ff61174f', 3.3, tail, [u, v])
+      p.line(sparks[i % 4], 1.37, tail, [u, v])
+      if (i % 3 === 1) p.glow(u, v, 6, '#ff802a', 0.77)
+    } else {
+      c.translate(u, v)
+      c.rotate(q * i * 0.58)
+      p.path(
+        [
+          [-4, 0],
+          [-3, -3],
+          [5, -1],
+          [4, 3],
+        ],
+        i % 4 ? '#282032' : '#544252',
+        '#f08339',
+        0.74,
+      )
+    }
+    c.restore()
+  }
+}
+
+export function blastLight(p, e) {
+  const b = e.age - 5.16
+  if (b < 0 || b > 1.48) return
+  const c = p.c
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  const pulse = Math.exp(-b * 3.3)
+  p.glow(e.x, e.y - 36, 332, '#ff7727', 0.94 * pulse, 0.86)
+  p.glow(e.x, e.y - 12, 176, '#fff3b4', clamp(1 - b * 6))
+  c.restore()
+}
+
 function fire(p, e, a) {
+  if (a < 4.05) return
   const b = a - 5.16
   const x = e.x + (e.dir === 0 || e.dir === 3 ? 10 : -10),
     y = e.y - 9
-  if (a < 4.05) return
   const c = p.c
   c.save()
-  c.globalAlpha *= clamp(11 - a)
   const smokeAge = a - 4.05
-  for (let i = 0; i < 13; i++) {
-    const k = fract(smokeAge * 0.64 + noise(i + 12))
-    if (k > smokeAge * 0.64) continue
+  for (let i = 0; i < 16; i++) {
+    const k = fract(smokeAge * 0.57 + noise(i + 12))
+    if (k > smokeAge * 0.57) continue
     const u = x + 22 * k + Math.sin(i * 17 + a) * k * 14
-    const r = (6 + k * 19) * clamp((10 - a) / 3, 0.57, 1)
-    cloud(p, u, y - 89 * k, r, i % 2 ? '#303045' : '#3c3b50', 0.9 - k * 0.8)
+    cloud(p, u, y - 98 * k, 6 + k * 21, i % 2 ? '#252436' : '#454357', 0.88 - k * 0.81)
   }
-  if (a > 4.45 && a < 8) {
-    const k = clamp((a - 4.45) * 2.5) * clamp((8 - a) / 1.9)
-    p.glow(x, y, 69 * k, '#ff571c', 0.88, 0.7)
-    for (let i = 0; i < 13; i++) {
-      const f = fract(a * 2.55 + noise(i + 5)),
-        u = x + (noise(i) - 0.5) * 24
-      p.disc(u, y - f * k * 29, (1 - f) * 7 * k, i % 3 ? '#ff5c12' : '#ffab15', (1 - f) * 14 * k)
-      p.disc(u, y - f * k * 22, (1 - f) * 3.6 * k, '#fff5a0', (1 - f) * 6 * k)
-    }
+  if (b >= 0 && b < 0.81) {
+    const k = b / 0.81
+    const r = 17 + 157 * (1 - (1 - k) ** 2)
+    c.save()
+    c.globalAlpha *= (1 - k) ** 2
+    p.disc(e.x, e.y, r, '#ff97222f', r * 0.51, '#ffb24769', 11)
+    p.disc(e.x, e.y, r, '#ffffff00', r * 0.51, '#ffe3a9', 2.1)
+    c.restore()
   }
-  if (b >= 0 && b < 1.37) {
-    const k = clamp(b / 0.62)
-    if (k < 1) {
-      c.save()
-      c.globalAlpha *= 1 - k
-      const r = 26 + 48 * Math.sin(k * Math.PI * 0.75)
-      p.glow(x, y, r * 2.45, '#ff6833', 1)
-      p.disc(x, y, 98 * k, '#ffbb5333', 54 * k, cream, 2.6)
-      for (let i = 0; i < 12; i++) {
-        const u = x + r * 0.57 * Math.cos(i * 2.4),
-          v = y - r * 0.44 + r * 0.41 * Math.sin(i * 2.4)
-        p.disc(u, v, r * (0.32 + noise(i) * 0.15), i % 2 ? '#ff5021' : '#ff8a16')
-        p.disc(u, v, r * 0.27, '#ffb521')
-      }
-      flare(p, x, y - 19, r * 0.82, k)
-      c.restore()
-    }
-    fragments(p, x, y - 13, b / 0.92, 32, 108)
-    for (let i = 1; i <= 16; i++) {
-      const q = clamp(b / (0.7 + noise(i) * 0.65)),
-        angle = i * 2.4
-      const u = x + Math.cos(angle) * q * (32 + noise(i) * 53)
-      const v = y + Math.sin(angle) * q * 36 - q * (1 - q) * 250
-      c.save()
-      c.translate(u, v)
-      c.rotate(q * i * 4)
-      c.globalAlpha *= 1 - q * q
-      p.poly(i % 2 ? '#414258' : '#151528', [-5, 0], [3, -3], [6, 3], [0, 5])
-      c.restore()
-    }
+  if (b >= 0 && b < 3) {
+    const frame = Math.min(63, Math.floor((128 * b) / (1.6 + Math.sqrt(2.56 + 5.6 * b))))
+    p.glow(e.x, e.y - 35, 132, '#ff5512', clamp(1.1 - b))
+    volume(p, e.x, e.y, frame)
+    if (b < 0.14) p.glow(e.x, e.y - 14, 100, '#fffde2', 1 - b / 0.14)
   }
+  if (a > 4.45 && a < 10.5 && (b < 0 || b > 0.88)) {
+    const k = clamp((a - 4.45) * 2.6) * clamp((10.5 - a) / 2.9) * (b < 0 ? 1 : 0.63 * clamp((b - 0.88) * 2.4))
+    p.glow(x, y, 63 * k, '#ff611a', 0.91, 0.7)
+    c.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < 5; i++) {
+      const phase = fract(a * (1.18 + noise(i) * 0.57) + noise(i + 22))
+      const u = x + (i - 2) * 4 + phase * 5
+      const size = (0.18 + 0.1 * noise(i + 43)) * Math.sin(phase * Math.PI) * k
+      volume(p, u, y - 7 * phase, Math.floor(12 + phase * 20), size * 0.7, 1.95)
+    }
+    c.globalCompositeOperation = 'source-over'
+  }
+  if (b >= 0 && b < 2.16) debris(p, e.x, e.y, b)
   c.restore()
 }
 

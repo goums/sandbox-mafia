@@ -2,7 +2,7 @@ const marks = {
   boat: ['https://boat.dev/brand/logomark-ocean.svg', '#f5f5f5'],
   munito: ['https://munito.ai/favicon.ico', '#211629'],
   briq: ['https://briq.cloud/icon.svg', '#fff6e7'],
-  instabox: ['https://instabox.sh/assets/4d48ba96047d5696/favicon.svg', '#101010'],
+  instabox: ['https://instabox.sh/assets/4e88fac4b4aef253/favicon.svg', '#101010'],
   luxor: ['https://luxor.ai/icon.svg', '#000000'],
   agents37: ['https://www.agent37.com/192.png', '#ffffff'],
   runcloud: ['https://run.cloud/run-cloud-logo.svg', '#041c31'],
@@ -15,6 +15,14 @@ const marks = {
   avrea: ['https://avrea.com/favicon.svg', '#f5f4f7'],
   archil: ['https://archil.com/icon.svg', '#1e1918'],
 }
+document.addEventListener(
+  'error',
+  (e) => {
+    if (e.target.matches?.('.mark img')) e.target.replaceWith(e.target.alt)
+  },
+  true,
+)
+
 export function mark(f) {
   const [url, bg] = marks[f.id]
   return `<i class="mark" style="background:${bg}"><img src="${url}" referrerpolicy="no-referrer" alt="${f.name.slice(0, 1)}"></i>`

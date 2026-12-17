@@ -88,6 +88,40 @@ export function combine(snapshots) {
   return { stats, units }
 }
 
+export function activity(previous, current) {
+  const changes = []
+  for (const unit of current.units.values()) {
+    const old = previous.units.get(unit.key)
+    if (old?.state === unit.state || unit.state === 'stopped') continue
+    if (unit.state === 'sleeping')
+      changes.push({ kind: 'moon', label: 'Lying low', f: unit.family, key: unit.key })
+    else if (!old || (unit.state === 'running' && old.state === 'sleeping'))
+      changes.push({
+        kind: 'car',
+        label: old ? 'Back on the job' : 'New arrival',
+        f: unit.family,
+        key: unit.key,
+      })
+  }
+  for (const f of families) {
+    const count = current.stats.get(f).running,
+      delta = count - previous.stats.get(f).running
+    if (delta)
+      changes.push({
+        f,
+        kind: delta > 0 ? 'up' : 'down',
+        label: delta > 0 ? 'Family grows' : 'Family shrinks',
+        detail: `${count} running`,
+      })
+  }
+  const leader = (world) =>
+    families.reduce((a, b) => (world.stats.get(b).running > world.stats.get(a).running ? b : a))
+  const f = leader(current)
+  if (current.stats.get(f).running && (f !== leader(previous) || !previous.stats.get(f).running))
+    changes.push({ f, kind: 'crown', label: 'Takes the lead', detail: '#1 in Vibe City' })
+  return changes.slice(-5)
+}
+
 export function subscribe(urls, receive) {
   const slots = urls.map(() => ({ delay: 30000 }))
   const controller = new AbortController()
@@ -198,7 +232,10 @@ export function demo(size = 106, now = Date.now()) {
       else if (c.s === 3) stop(c.id, at)
     }
     const running = cars.filter((c) => c.s === 0)
-    if (running.length && Math.random() < 0.48) running[Math.floor(Math.random() * running.length)].s = 3
+    const sleeping = cars.filter((c) => c.s === 2)
+    if (sleeping.length && Math.random() < 0.28) sleeping[Math.floor(Math.random() * sleeping.length)].s = 0
+    if (running.length && Math.random() < 0.62)
+      running[Math.floor(Math.random() * running.length)].s = Math.random() < 0.25 ? 2 : 3
     if (cars.filter((c) => c.s !== 4).length < size) add(Math.floor(Math.random() * 15), 1, m)
     return snapshot(at)
   }

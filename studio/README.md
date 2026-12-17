@@ -9,11 +9,13 @@ From the repository root, with Python 3.11 and `uv`:
 ```sh
 uv venv --python 3.11 /tmp/vibe-env
 source /tmp/vibe-env/bin/activate
-uv pip install bpy==4.5.4 numpy==1.26.4 Pillow==13.0.0
+uv pip install bpy==4.5.4 numpy==1.26.4 Pillow==13.0.0 numba==0.61.2
 python studio/motor.py
 python studio/venues.py
 python studio/streets.py
 python studio/harbor.py
+python studio/quarters.py
+python studio/fireball.py
 python studio/neighborhood.py
 SAMPLES=5 python studio/waterfront.py
 ```
@@ -32,6 +34,8 @@ Open `hq-1.blend` or `car-1-1-0.blend` from the cache in Blender. Numbering foll
 
 ## Layers
 
+- `quarters.py`: closed and open storefront atlases, quiet lots, clubhouse grounds and four pairs of annexes. `harbor.py` supplies the matching pier stages. The browser caches a quarter by tier and sweeps a scaffold between the two bakes when the running count crosses a threshold.
+- `fireball.py`: a standalone offline ray marcher, not a Blender fluid simulation. It integrates light and opacity through a rising, turbulent volume, then bakes 64 frames into an 8 × 8 atlas of 320 × 384 cells. Denser temporal sampling during ignition preserves the flash. The game adds the street shockwave, pulse light, debris trajectories and small continuing fires.
 - `forge.py`: profile lofting, lathes, bevels, weighted normals, Principled materials, area lights, AgX, denoising, selective bloom and color grading. World coordinates are projected with the same 0.51 vertical slope as the game.
 - `venues.py`: separate family landmarks, including custom tube lettering, variable façades, casino dome, cinema, clock tower, conservatory, sawtooth mill and jazz club. Drawing each landmark separately lets it grow with the running count.
 - `streets.py`: streetside shops, planted courtyards, segmented palms, fountains, lamps, benches and doormen. Camera-invisible proxy volumes cast shadows and occlude light where the active headquarters will stand.

@@ -1,7 +1,8 @@
 import { families } from './families.js'
-import { Pen } from './ink.js'
+import { Pen, mix } from './ink.js'
 import { unlock, sound, setMuted } from './sound.js'
-import { combine, decode, demo, subscribe, states } from './feed.js'
+import { activity, combine, decode, demo, subscribe, states } from './feed.js'
+import { tier, quarters } from './town.js'
 import { feeds } from './config.js'
 import { mark } from './logos.js'
 import { Streets } from './action.js'
@@ -15,6 +16,20 @@ const icons = {
   dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3.2" d="M8 8h.1m4 4h.1m4 4h.1"/>',
   frame: '<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M8 12l4-4 4 4-4 4z"/>',
   fight: '<path d="M2 3l4 1 14 14-2 2L4 6zM15 20l5-5M2 21l7-7m6-6 5-5-1 4-3 3M4 15l5 5"/>',
+  gun: '<path d="M3 6h18v5H10l-2 8H3l2-8H3zm7 5v4h4l1-4M6 7v2m3-2v2"/>',
+  target:
+    '<circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/>',
+  skull:
+    '<path d="M7 16a8 8 0 1 1 10 0v5H7zm3 5v-3m4 3v-3"/><path fill="currentColor" d="M8 10h2v2H8zm6 0h2v2h-2z"/>',
+  siren: '<path d="M5 18v-5a7 7 0 0 1 14 0v5M3 18h18v3H3zM9 13q0-3 3-3M3 5l-2-2m20 2 2-2M12 3V1"/>',
+  cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>',
+  car: '<path d="M3 11l3-6h12l3 6v7H3zm0 0h18M6 18v2m12-2v2m-11-6h1m8 0h1"/>',
+  crown: '<path d="M3 6l5 5 4-8 4 8 5-5-2 11H5zm3 14h12"/>',
+  moon: '<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11zM14 3h6l-6 6h6"/>',
+  up: '<path d="M2 18l7-7 4 4 9-10m-8 0h8v8"/>',
+  down: '<path d="M2 6l7 7 4-4 9 10m-8 0h8v-8"/>',
+  crash: '<path d="M3 18l4-5-5-6 8 2 3-7 2 7 7-2-5 7 4 5-8-3-4 6v-6z"/>',
+  launch: '<path d="M3 13l9-4 9 4-4 6H7zm4-2V6h10v5M12 6V3M2 21q3 2 5 0 3 2 5 0 3 2 5 0 3 2 5 0"/>',
 }
 const icon = (id) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id]}</svg>`
@@ -27,7 +42,7 @@ const params = new URLSearchParams(location.search),
 const sources = isLocal && params.has('local') ? ['http://127.0.0.1:8787/feed.json'] : feeds
 const aside = $('aside'),
   panel = $('section'),
-  event = $('#event')
+  dispatch = $('#dispatch')
 let muted = false
 addEventListener('pointerdown', () => unlock(view.spatial))
 addEventListener('keydown', () => unlock(view.spatial))
@@ -55,48 +70,54 @@ let t = 0,
   world = combine([]),
   sample,
   unsubscribe,
-  noticeUntil = 0,
+  baseline,
   mode,
   selected,
   sort = 'running',
   family,
   lastEvent
+function notice({ f, kind, label, detail, key, scene, caption }) {
+  const row = document.createElement('button')
+  row.className = 'bulletin'
+  row.dataset.kind = kind
+  row.style.setProperty('--color', mix(f.color, '#ffffff', 0.33))
+  const text = caption ?? (detail ? `${f.name} · ${detail}` : f.name)
+  row.innerHTML = `${icon(kind)}<span><strong>${label}</strong><small>${text}</small></span>${mark(f)}`
+  row.onclick = () => {
+    close()
+    if (scene) view.showFight(scene)
+    else if (key && streets.cars.has(key)) view.pinpoint(streets.cars.get(key))
+    else view.locate(f, false)
+  }
+  row.onanimationend = () => row.remove()
+  dispatch.prepend(row)
+  if (dispatch.childElementCount > 5) dispatch.lastElementChild.remove()
+}
+function report(scene, kind, label) {
+  const { f, g, shore } = scene
+  const captions = {
+    target: `${g.name} → ${f.name}`,
+    skull: `${f.name} lost a ride`,
+    gun: `${f.name} vs. ${g.name}`,
+    fight: `${f.name} vs. ${g.name}`,
+    launch: `${f.name} vs. ${g.name}`,
+  }
+  notice({
+    f: kind === 'target' ? g : f,
+    kind,
+    label,
+    caption: captions[kind],
+    detail: shore ? 'Waterfront' : f.place,
+    scene,
+  })
+}
 function announce(e) {
   lastEvent = e
-  event.innerHTML = `${icon('fight')}<strong>${e.shore ? 'Quay shootout' : e.key ? 'Hit ordered' : 'Street chase'}</strong>${e.g.name} ${e.key ? 'hits' : 'vs.'} ${e.f.name}`
-  event.hidden = false
-  noticeUntil = t + (e.key ? 9.8 : 6)
-  event.onclick = () => {
-    close()
-    view.showFight(e)
-  }
+  if (e.key) report(e, 'target', 'Hit ordered')
+  if (e.shore) report(e, 'launch', 'Quay shootout')
+  else if (!e.key) report(e, 'fight', 'Street chase')
 }
-function dispatch() {
-  if (t > noticeUntil || !lastEvent) {
-    event.hidden = true
-    return
-  }
-  if (event.hidden) return
-  const { age, key, shore } = lastEvent
-  const status =
-    age >= 6
-      ? 'Emergency response'
-      : age >= 5.16 && key
-        ? 'Wreck'
-        : age >= 4.06 && key
-          ? 'Crash'
-          : age >= 4.18
-            ? 'Police pursuit'
-            : shore
-              ? 'Quay shootout'
-              : age >= 0.52
-                ? 'Shots fired'
-                : key
-                  ? 'Hit ordered'
-                  : 'Street chase'
-  if (event.querySelector('strong').textContent !== status) event.querySelector('strong').textContent = status
-}
-const streets = new Streets(announce, sound, view.visible)
+const streets = new Streets(announce, sound, view.visible, report)
 function close() {
   mode = selected = family = null
   aside.hidden = true
@@ -144,7 +165,7 @@ function familySheet() {
     'family',
     f.place,
     `<div class="mug">${mark(f)}<h2>${f.name}</h2></div>
-    <p>${s.running} on the job · ${s.cpu} vCPU · ${s.recent} killed</p>
+    <p>${quarters[tier(s.running)]} · ${s.running} on the job · ${s.cpu} vCPU · ${s.recent} killed</p>
     <div class="crew">${members.map((c) => `<button class="row">${c.id}<span></span><b style="color:${signals[c.state]}">${stateNames[c.state]}</b></button>`).join('') || '<p>No crew in this district.</p>'}</div>
     <p>Provider: ${s.status} · ${s.live} live</p>${sample ? button('clash', 'Start a turf war') : ''}${button('back', 'All families')}`,
   )
@@ -221,7 +242,8 @@ $('#help').onclick = () => {
     'help',
     'Field guide',
     `<h2>Vibe City</h2><p>A ride with a marker is an anonymous cloud sandbox. Bigger rides carry more CPU and RAM. Family HQs grow with running units. Patrols, ambulances, cabs, couriers and pedestrians are city life, not sandboxes.</p>
-    <p>Drag to pan, scroll or pinch to zoom. Select a family sign to tour its turf, a vehicle for its rap sheet, or a street alert to follow a fight.</p>
+    <p>Drag to pan, scroll or pinch to zoom. Select a minimap crest to visit its HQ, a family sign to see the roster, a vehicle for its rap sheet, or an alert to follow the action.</p>
+    <p>At 0 running units the storefront goes quiet. At 1 the clubhouse opens, 3 builds the headquarters and 7 unlocks an empire with annexes.</p>
     <div class="legend">${states.map((s, i) => `<i style="color:${signals[s]}">${['▼', '↓', 'Z', '↑', '×', '!'][i]}</i><b>${stateNames[s]}</b><span>${s}</span>`).join('')}</div>
     <p>Turf wars are for show. A stop turns a ride into a wreck until it leaves the feed. Nothing here controls a sandbox.</p>
     <p>In Demo, force a stop from a rap sheet or start a turf war from an HQ. Pick Boat for a waterfront fight. Click a street alert to follow the action. The speaker controls the city mix and browser voices.</p>${button('tour', 'City overview')}`,
@@ -232,9 +254,11 @@ $('#help').onclick = () => {
   }
 }
 function load(next, status = 'online') {
+  if (baseline && status === 'online') activity(baseline, next).forEach(notice)
+  view.sync(next, !baseline)
+  baseline = status === 'online' ? next : null
   world = next
   streets.update(world, t)
-  view.sync(world)
   $('#live').dataset.status = status
   const note = $('#note')
   note.hidden = status === 'online'
@@ -256,7 +280,9 @@ function switchMode(fake, initial = false) {
   streets.aftermath = []
   streets.pending = []
   streets.next = t + 9
-  event.hidden = true
+  baseline = null
+  lastEvent = null
+  dispatch.replaceChildren()
   $('#demo').ariaPressed = String(fake)
   $('#live').ariaPressed = String(!fake)
   if (fake) {
@@ -270,7 +296,8 @@ function switchMode(fake, initial = false) {
     load(combine([]), 'connecting')
     unsubscribe = subscribe(sources, load)
   }
-  if (!initial) view.home()
+  if (innerWidth >= 1200) ranking()
+  view.home(initial)
   if (fake) params.set('demo', '1')
   else params.delete('demo')
   history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''))
@@ -295,7 +322,6 @@ function frame(now) {
   last = now
   t += dt
   streets.step(t)
-  dispatch()
   view.render(world, streets, t, dt, selected)
   requestAnimationFrame(frame)
 }

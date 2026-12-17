@@ -1,9 +1,19 @@
 import { families } from './families.js'
 import { ink, cream, mix, Pen, paper } from './ink.js'
-import { district, height, outskirts, cityRoads, ordered, center } from './town.js'
+import {
+  district,
+  height,
+  outskirts,
+  cityRoads,
+  ordered,
+  center,
+  construction,
+  tier,
+  quarters,
+} from './town.js'
 import { vehicle, marker } from './vehicles.js'
 import { clamp } from './action.js'
-import { drawFight } from './scenes.js'
+import { drawFight, blastLight } from './scenes.js'
 import { cityTraffic, pavement } from './locals.js'
 import { sound } from './sound.js'
 import { mark } from './logos.js'
@@ -14,15 +24,17 @@ const map = get('mini')
 const land = get('land'),
   traffic = get('traffic'),
   tags = get('labels')
-const miniScale = 0.064
+const miniX = 0.088,
+  miniY = 0.112
 const bright = (f) => mix(f.color, '#ffffff', 0.3)
 const cache = new Map()
 const layers = Array.from({ length: 8 }, () => [])
-let terrain, streetscape
+let terrain
 const cam = { x: 0, y: 0, z: 1 }
 let w,
   h,
   dpr,
+  crowdedScene = false,
   low = false,
   dirty = true,
   goal,
@@ -33,8 +45,17 @@ let w,
 const screen = (x, y) => [(x - cam.x) * cam.z + w / 2, (y - cam.y) * cam.z + h / 2]
 const coord = (x, y) => [(x - w / 2) / cam.z + cam.x, (y - h / 2) / cam.z + cam.y]
 const fitZoom = () => Math.min(w / 3040, h / 1790)
-const zoom = (z) => clamp(z, fitZoom() * 0.93, 2.55)
-export const home = () => move(0, -38, clamp(Math.min((w - 150) / 1360, h / 830), 0.68, 1.45))
+const zoom = (z) => clamp(z, fitZoom() * 0.93, Math.min(1.58, w / 662, h / 450))
+export const home = (instant = false) => {
+  const inset = w >= 1200 && !document.querySelector('aside').hidden ? 370 : 0
+  const z = zoom(clamp(Math.min((w - 156 - inset) / 1360, h / 830), 0.55, 1.45))
+  move(inset / (2 * z), inset ? -112 : -38, z)
+  if (instant) {
+    Object.assign(cam, goal)
+    goal = null
+    dirty = true
+  }
+}
 export const fit = () => move(...center, fitZoom())
 function move(x, y, z) {
   tracked = null
@@ -51,24 +72,27 @@ function bind(c) {
 function resize() {
   w = innerWidth
   h = innerHeight
-  dpr = Math.min(devicePixelRatio, low ? 1 : 2)
+  dpr = Math.min(devicePixelRatio, low ? 1 : 2, crowdedScene ? Math.sqrt(920000 / (w * h)) : Infinity)
   for (const c of [land, traffic]) {
     c.width = w * dpr
     c.height = h * dpr
   }
   cam.z = zoom(cam.z)
+  if (goal) goal.z = zoom(goal.z)
   dirty = true
 }
 function focus(x, y, z, panel = true) {
   const small = w <= 620
+  z = zoom(z)
   move(x + (panel && !small ? 163 / z : 0), y + (panel && small ? (h * 0.21) / z : 0), z)
 }
-export function locate(f) {
+export function locate(f, panel = true) {
   const dock = f.id === 'boat'
   focus(
     f.x - (dock ? 76 : 0),
     f.y + (dock ? 17 : -30),
-    Math.min(1.95, Math.max(0.94, (w - 300) / (dock ? 810 : 640)), h / (dock ? 620 : 505)),
+    Math.min((w - (panel && w > 620 ? 360 : 0)) / (dock ? 740 : 660), h / (dock ? 560 : 465)),
+    panel,
   )
 }
 export function follow(key, streets) {
@@ -78,12 +102,15 @@ export function follow(key, streets) {
   tracked = key
 }
 export function showFight(e) {
-  if (e.key && e.age >= 4.1) {
+  if (e.age >= 5.6 || (e.key && e.age >= 4.1)) {
     focus(e.x, e.y - 12, Math.min(2.15, w / 320), false)
     return
   }
   focus((e.x + e.foe.x) / 2, (e.y + e.foe.y) / 2, Math.min(1.96, w / 440), false)
   pursuit = e
+}
+export function pinpoint(pos) {
+  focus(pos.x, pos.y - 30, 1.52, false)
 }
 export function release() {
   tracked = null
@@ -105,39 +132,25 @@ function zoomAt(z, x = w / 2, y = h / 2) {
   z = zoom(z)
   move(u - (x - w / 2) / z, v - (y - h / 2) / z, z)
 }
-function mini(world) {
-  const c = map.getContext('2d'),
-    p = new Pen(c)
-  c.setTransform(2, 0, 0, 2, 190, 99 - center[1] * miniScale * 2)
-  c.clearRect(-100, -90, 200, 175)
-  for (const f of families) {
-    const x = f.x * miniScale,
-      y = f.y * miniScale
-    const s = world.stats.get(f)
-    const col = s.running ? bright(f) : mix('#39495f', f.color, 0.4)
-    p.path(
-      [
-        [x - 21, y],
-        [x, y - 10.8],
-        [x + 21, y],
-        [x, y + 10.8],
-      ],
-      col,
-      ink,
-      0.7,
-    )
-    p.disc(x, y, s.running ? 2.6 : 1.5, s.running ? cream : '#151e35', undefined, ink, 0.8)
-  }
+function mini() {
+  const c = map.getContext('2d')
+  c.setTransform(2, 0, 0, 2, 0, 0)
+  c.clearRect(0, 0, 252, 156)
+  const left = Math.max(1, 126 + (cam.x - w / 2 / cam.z) * miniX)
+  const top = Math.max(1, 78 + (cam.y - center[1] - h / 2 / cam.z) * miniY)
+  const right = Math.min(251, 126 + (cam.x + w / 2 / cam.z) * miniX)
+  const bottom = Math.min(155, 78 + (cam.y - center[1] + h / 2 / cam.z) * miniY)
+  if (right <= left || bottom <= top) return
   c.strokeStyle = '#fff1c6'
-  c.lineWidth = 1
-  c.strokeRect(
-    (cam.x - w / 2 / cam.z) * miniScale,
-    (cam.y - h / 2 / cam.z) * miniScale,
-    (w / cam.z) * miniScale,
-    (h / cam.z) * miniScale,
-  )
+  c.lineWidth = 1.4
+  c.fillStyle = '#fff1c614'
+  c.beginPath()
+  c.rect(left, top, right - left, bottom - top)
+  c.fill()
+  c.stroke()
 }
-export function sync(world) {
+export function sync(world, reset = false) {
+  if (reset) cache.clear()
   let total = 0,
     cpu = 0
   for (const f of families) {
@@ -146,48 +159,59 @@ export function sync(world) {
     total += s.running
     cpu += s.cpu
     tag.lastChild.textContent = s.running
-    tag.title = `${f.place} · ${s.running} running · ${s.status}`
+    tag.title = `${f.place} · ${quarters[tier(s.running)]} · ${s.running} running · ${s.status}`
     tag.classList.toggle('idle', !s.running)
+    const pin = get(`mini-${f.id}`)
+    pin.classList.toggle('idle', !s.running)
+    pin.title = `${f.name} · ${tag.title}`
   }
   get('totals').innerHTML = `<b>${total}</b> running &nbsp;·&nbsp; <b>${cpu}</b> vCPU`
   dirty = true
 }
-function paint(world) {
-  const c = land.getContext('2d')
+function paint(world, t) {
+  const c = (goal ? traffic : land).getContext('2d')
   bind(c)
-  c.fillStyle = '#172640'
-  c.fillRect(-9000, -6000, 18000, 12000)
+  if (Math.abs(cam.x) + w / (2 * cam.z) > 2900 || Math.abs(cam.y + 220) + h / (2 * cam.z) > 1710) {
+    c.fillStyle = '#172640'
+    c.fillRect(-9000, -6000, 18000, 12000)
+  }
   c.drawImage(terrain, -2900, -1930, 5800, 3420)
-  if (goal) c.drawImage(streetscape, -1500, -1100, 3000, 2200)
-  else cityRoads(new Pen(c))
   tags.className = cam.z < 0.39 ? 'wide tiny' : cam.z < 0.76 ? 'wide' : ''
   for (const layer of layers) layer.length = 0
   for (const f of ordered) {
     const [x, y] = screen(f.x, f.y),
       tag = get(f.id)
     const visible = x > -340 * cam.z && y > -220 * cam.z && x < w + 340 * cam.z && y < h + 270 * cam.z
-    tag.hidden = !visible || x < 22 || x > w - 22
     if (!visible) {
+      tag.hidden = true
       cache.delete(f)
       continue
     }
     const count = world.stats.get(f).running,
+      level = tier(count),
       scale = cam.z * dpr > 1.65 ? 2.45 : 1.5
     const tile = cache.get(f)
-    if (!tile || tile.count !== count || tile.scale < scale) {
-      cache.set(f, { count, scale, canvas: paper(580, 520, scale, (p) => district(p, f, count)) })
+    if (!tile || tile.level !== level || tile.scale < scale) {
+      const changed = tile && tile.level !== level
+      cache.set(f, {
+        level,
+        scale,
+        canvas: paper(580, 520, scale, (p) => district(p, f, level)),
+        previous: changed ? { canvas: tile.canvas, level: tile.level } : tile?.previous,
+        start: changed ? t : tile?.start,
+      })
     }
     const item = cache.get(f),
       res = cam.z * dpr
     const left = Math.round(x * dpr - 290 * res),
       top = Math.round(y * dpr - 260 * res)
-    const prescale = !goal && res <= 2.6
+    const prescale = (!goal || goal.z === cam.z) && !item.previous && res <= 2.6
     if (prescale && item.res !== res) {
       const layer = document.createElement('canvas')
       layer.width = Math.round(580 * res)
       layer.height = Math.round(520 * res)
       const ctx = layer.getContext('2d')
-      ctx.imageSmoothingQuality = 'high'
+      ctx.imageSmoothingQuality = goal ? 'low' : 'high'
       ctx.drawImage(item.canvas, 0, 0, layer.width, layer.height)
       item.layer = layer
       item.res = res
@@ -200,15 +224,29 @@ function paint(world) {
       c.drawImage(item.layer, 0, split, item.layer.width, bottom, left, top + split, item.layer.width, bottom)
       c.restore()
       layers[f.i + f.j].push({ layer: item.layer, left, top, split })
-    } else layers[f.i + f.j].push({ f, canvas: item.canvas })
+    } else layers[f.i + f.j].push({ f, item })
     const hq = height(f, count) + 13
-    if (y - hq * cam.z < 38) tag.hidden = true
-    tag.style.transform = `translate(${Math.round(x)}px,${Math.round(y - hq * cam.z)}px)`
+    const topEdge = y - hq * cam.z
+    tag.hidden =
+      x < 22 ||
+      x > w - 22 ||
+      topEdge < 38 ||
+      (topEdge < 104 && (Math.abs(x - w / 2) < 164 || x > w - 348)) ||
+      (topEdge < 140 && x < 310 && w > 850)
+    tag.style.transform = `translate(${Math.round(x)}px,${Math.round(topEdge)}px)`
   }
-  mini(world)
+  mini()
 }
 
 export function render(world, streets, t, dt, selected) {
+  const events = [...streets.fights, ...streets.aftermath]
+  const busy =
+    streets.cars.size >= 180 &&
+    events.some((e) => e.age < 8.2 && (crowdedScene || pursuit === e || visible(e, 200)))
+  if (busy !== crowdedScene) {
+    crowdedScene = busy
+    resize()
+  }
   if (pursuit) {
     const e = pursuit
     if (e.age > 5.53 || !streets.fights.includes(e)) {
@@ -219,7 +257,7 @@ export function render(world, streets, t, dt, selected) {
       goal = {
         x: e.x + (e.foe.x - e.x) * k + Math.sin(t * 67) * shake * 12,
         y: e.y + (e.foe.y - e.y) * k - 13 + Math.sin(t * 86) * shake * 8,
-        z: Math.min(1.96 + (e.key ? 0.23 * clamp((e.age - 2.7) / 0.64) : 0), w / (e.shore ? 510 : 375)),
+        z: zoom(1.58),
       }
     }
   }
@@ -233,6 +271,7 @@ export function render(world, streets, t, dt, selected) {
   }
   if (goal) {
     for (const k of ['x', 'y', 'z']) cam[k] += (goal[k] - cam[k]) * (1 - Math.exp(-dt * 9))
+    if (Math.abs(cam.z - goal.z) < 0.002) cam.z = goal.z
     dirty = true
     if (Math.hypot(cam.x - goal.x, cam.y - goal.y) < 0.25 && Math.abs(cam.z - goal.z) < 0.001) {
       Object.assign(cam, goal)
@@ -241,15 +280,14 @@ export function render(world, streets, t, dt, selected) {
     }
   }
   if (dirty) {
-    paint(world)
+    paint(world, t)
     dirty = false
   }
   const c = traffic.getContext('2d'),
     p = new Pen(c)
   p.density = cam.z * dpr
-  bind(c)
+  if (!goal) bind(c)
   const cheap = low || cam.z < 0.65
-  const events = [...streets.fights, ...streets.aftermath]
   const flashing = new Set(streets.fights.map((e) => e.key))
   cityTraffic(p, t, visible, sound, events)
   const lanes = Array.from({ length: 8 }, () => [])
@@ -295,8 +333,17 @@ export function render(world, streets, t, dt, selected) {
       if (obscured) c.globalAlpha = 1
     }
     for (const e of events) if ((e.level ?? 7) === n) drawFight(p, e)
-    for (const { layer, left, top, split, f, canvas } of layers[n]) {
-      if (canvas) c.drawImage(canvas, f.x - 290, f.y - 260, 580, 520)
+    for (const { layer, left, top, split, f, item } of layers[n]) {
+      if (item?.previous) {
+        c.save()
+        c.translate(f.x, f.y)
+        construction(p, item, t - item.start)
+        c.restore()
+        if (t - item.start >= 1.12) {
+          item.previous = null
+          dirty = true
+        }
+      } else if (item) c.drawImage(item.canvas, f.x - 290, f.y - 260, 580, 520)
       else {
         c.save()
         c.resetTransform()
@@ -306,6 +353,7 @@ export function render(world, streets, t, dt, selected) {
     }
     if (!cheap) pavement(p, t, visible, n)
   }
+  for (const e of events) if (e.key) blastLight(p, e)
   if (!cheap) {
     const boat = families[0]
     const x = boat.x - 84,
@@ -334,11 +382,9 @@ export async function setup(streets, openUnit, openFamily, close) {
   terrain = paper(5800, 3420, 0.76, (p) => {
     p.c.translate(0, 220)
     outskirts(p)
+    cityRoads(p)
   })
-  streetscape = paper(3000, 2200, 1, cityRoads)
   resize()
-  home()
-  Object.assign(cam, goal)
   for (const f of families) {
     const el = document.createElement('button')
     el.id = f.id
@@ -348,6 +394,18 @@ export async function setup(streets, openUnit, openFamily, close) {
     el.innerHTML = `${mark(f)}<span>${f.name}</span><b style="color:${(tone >> 16) * 0.3 + ((tone >> 8) & 255) * 0.6 + (tone & 255) * 0.1 > 105 ? ink : '#fff'}"></b>`
     el.onclick = () => openFamily(f)
     tags.append(el)
+    const pin = document.createElement('button')
+    pin.id = `mini-${f.id}`
+    pin.setAttribute('aria-label', `Zoom to ${f.name}`)
+    pin.style.left = `${50 + (100 * f.x * miniX) / 252}%`
+    pin.style.top = `${50 + (100 * (f.y - center[1]) * miniY) / 156}%`
+    pin.style.setProperty('--color', bright(f))
+    pin.innerHTML = mark(f)
+    pin.onclick = () => {
+      close()
+      locate(f, false)
+    }
+    get('quarters').append(pin)
   }
   function hit(x, y) {
     const [u, v] = coord(x, y)
@@ -381,9 +439,18 @@ export async function setup(streets, openUnit, openFamily, close) {
       pointers.set(e.pointerId, e)
       if (pointers.size === 2) {
         const d = distance()
-        cam.z = zoom((cam.z * d) / Math.max(span, 1))
+        const [a, b] = pointers.values()
+        const x = (a.x + b.x) / 2,
+          y = (a.y + b.y) / 2
+        const [u, v] = coord(x + (old.x - e.x) / 2, y + (old.y - e.y) / 2)
+        cam.z = zoom(cam.z * (d / Math.max(span, 1)) ** 0.72)
+        cam.x = u - (x - w / 2) / cam.z
+        cam.y = v - (y - h / 2) / cam.z
         span = d
         drag.moved = true
+        goal = tracked = pursuit = null
+        dirty = true
+        return
       } else if (Math.hypot(e.x - drag.x, e.y - drag.y) > 4) drag.moved = true
       if (drag.moved) {
         goal = tracked = pursuit = null
@@ -416,11 +483,12 @@ export async function setup(streets, openUnit, openFamily, close) {
   traffic.onpointercancel = (e) => pointers.delete(e.pointerId)
   const wheel = (e) => {
     e.preventDefault()
-    zoomAt(cam.z * Math.exp(-clamp(e.deltaY, -160, 160) * 0.0018), e.clientX, e.clientY)
+    const delta = e.deltaY * (e.deltaMode ? 20 : 1)
+    zoomAt((goal?.z || cam.z) * Math.exp(-clamp(delta, -140, 140) * 0.0011), e.clientX, e.clientY)
   }
   get('world').addEventListener('wheel', wheel, { passive: false })
-  get('plus').onclick = () => zoomAt((goal?.z || cam.z) * 1.32)
-  get('minus').onclick = () => zoomAt((goal?.z || cam.z) / 1.32)
+  get('plus').onclick = () => zoomAt((goal?.z || cam.z) * 1.18)
+  get('minus').onclick = () => zoomAt((goal?.z || cam.z) / 1.18)
   get('fit').onclick = () => {
     close()
     fit()
@@ -428,16 +496,6 @@ export async function setup(streets, openUnit, openFamily, close) {
   get('brand').onclick = () => {
     close()
     home()
-  }
-  get('radar').onclick = (e) => {
-    close()
-    if (e.target !== map) return fit()
-    const box = map.getBoundingClientRect()
-    move(
-      ((e.clientX - box.left - box.width / 2) * 190) / box.width / miniScale,
-      ((e.clientY - box.top - box.height / 2) * 99) / box.height / miniScale + center[1],
-      Math.max(0.98, cam.z),
-    )
   }
   window.addEventListener('resize', resize)
   window.addEventListener('keydown', (e) => {

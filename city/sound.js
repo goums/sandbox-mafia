@@ -124,46 +124,95 @@ export function setMuted(value) {
   mix()
 }
 
-export function sound(name, pos) {
+const previous = new Map()
+export function variation(name) {
+  const last = previous.get(name)
+  const index = last == null ? Math.floor(Math.random() * 4) : (last + 1 + Math.floor(Math.random() * 3)) % 4
+  previous.set(name, index)
+  return index
+}
+
+export function sound(name, pos, family) {
   if (!audio || muted || document.hidden || audio.state !== 'running') return
-  const out = bus(pos, 1)
+  const v = variation(name)
+  const out = bus(pos, 0.86 + Math.random() * 0.23)
+  const pitch = 0.92 + Math.random() * 0.16
+  const play = (offset, duration, start, end, volume, type, attack) =>
+    voice(out, t + offset, duration, start * pitch, end * pitch, volume, type, attack)
   const t = audio.currentTime + 0.005
   switch (name) {
-    case 'burst':
+    case 'burst': {
+      const calibre = [0.79, 1.1, 0.91, 1.23, 0.99][(family?.index ?? 0) % 5]
+      const [gap, snap, bass] = [
+        [0.071, 3150, 174],
+        [0.089, 1750, 138],
+        [0.08, 2600, 225],
+        [0.065, 4000, 196],
+      ][v]
       for (let i = 0; i < 3; i++) {
-        const start = t + i * 0.076
-        voice(out, start, 0.17, 2400 + Math.random() * 700, 490, 0.45, 'noise', 0.002)
-        voice(out, start, 0.21, 178, 53, 0.23, 'triangle', 0.002)
-        voice(out, start + 0.072, 0.26, 1200, 433, 0.09, 'noise', 0.005)
+        const start = i * gap
+        play(start, 0.17, (snap + Math.random() * 260) * calibre, 490, 0.45, 'noise', 0.002)
+        play(start, 0.21, bass * calibre, 53 * calibre, 0.23, 'triangle', 0.002)
+        play(start + gap, 0.26, 1200, 433, 0.09, 'noise', 0.005)
+      }
+      if (v !== 1) {
+        play(0.19, 0.07, 1360, 3300 + v * 275, 0.057, 'sine', 0.004)
+        play(0.25, 0.29, 3300 + v * 275, 730 + v * 190, 0.045, 'sine', 0.005)
       }
       break
+    }
     case 'tyre':
-      voice(out, t, 0.39, 1970, 270, 0.38, 'noise', 0.003)
-      voice(out, t, 0.45, 567, 94, 0.18, 'triangle', 0.006)
-      for (let i = 0; i < 10; i++) voice(out, t + i * 0.028, 0.16, 2800 + i * 264, 1900, 0.045)
+      play(0, 0.27 + v * 0.057, 1660 + v * 280, 270, 0.38, 'noise', 0.003)
+      play(0, 0.45, 497 + v * 68, 94, 0.18, 'triangle', 0.006)
+      for (let i = 0; i < 7 + v; i++) play(i * 0.028, 0.16, 2800 + i * 264, 1900, 0.045)
       break
-    case 'rev':
-      for (const ratio of [1, 1.012, 2]) voice(out, t, 1.58, 49 * ratio, 177 * ratio, 0.086, 'sawtooth', 0.32)
-      voice(out, t, 1.28, 135, 510, 0.32, 'noise', 0.36)
+    case 'rev': {
+      const [lo, hi, length] = [
+        [47, 149, 1.64],
+        [65, 191, 1.14],
+        [33, 117, 1.85],
+        [62, 219, 1.33],
+      ][v]
+      for (const ratio of [1, 1.012, 2]) play(0, length, lo * ratio, hi * ratio, 0.086, 'sawtooth', 0.29)
+      play(0, length, 135, hi * 3, 0.32, 'noise', 0.36)
+      if (v % 2) play(0.55, 0.86, hi * 0.53, hi, 0.084, 'sawtooth', 0.1)
       break
-    case 'skid':
-      voice(out, t, 0.83, 1040, 531, 0.13, 'triangle', 0.084)
-      voice(out, t + 0.01, 0.72, 1090, 661, 0.069, 'sawtooth', 0.09)
-      voice(out, t, 0.95, 1800, 1130, 0.26, 'noise', 0.11)
+    }
+    case 'skid': {
+      const [lo, hi, length] = [
+        [1010, 472, 0.76],
+        [710, 1350, 0.49],
+        [1240, 656, 0.96],
+        [895, 398, 0.72],
+      ][v]
+      play(0, length, lo, hi, 0.13, 'triangle', 0.084)
+      play(0.01, length * 0.9, lo * 1.03, hi * 1.19, 0.069, 'sawtooth', 0.09)
+      play(0, length, 1800, hi * 2, 0.26, 'noise', 0.11)
+      if (v === 3) play(0.28, 0.31, 940, 615, 0.08, 'triangle')
       break
+    }
     case 'horn':
-      for (const n of [343, 428])
-        for (const dt of [0, 0.184]) voice(out, t + dt, 0.29, n, n * 0.982, 0.062, 'triangle', 0.026)
+      for (const n of [
+        [343, 428],
+        [254, 322],
+        [468, 552],
+        [297, 386],
+      ][v])
+        for (const dt of [[0, 0.184], [0], [0, 0.13, 0.33], [0, 0.27]][v])
+          play(dt, v === 1 ? 0.59 : 0.26, n, n * 0.982, 0.062, 'triangle', 0.026)
       break
     case 'crash':
-      voice(out, t, 1.2, 109, 28, 0.46, 'sine', 0.008)
-      voice(out, t, 0.86, 830, 70, 0.61, 'noise', 0.004)
-      for (const k of [0, 1, 2, 3]) voice(out, t + k * 0.062, 0.47, 251 + k * 168, 99, 0.12, 'triangle')
-      voice(out, t + 0.22, 1.55, 2650, 1480, 0.1, 'noise', 0.17)
+      play(0, 1.2, 88 + v * 22, 28, 0.46, 'sine', 0.008)
+      play(0, 0.86, 640 + v * 145, 70, 0.61, 'noise', 0.004)
+      for (const k of [0, 1, 2, 3]) play(k * (0.04 + v * 0.013), 0.47, 251 + k * 168, 99, 0.12, 'triangle')
+      play(0.22, 1.55, 2650, 1480, 0.1, 'noise', 0.17)
       break
     case 'hit':
-      voice(out, t, 1.42, 135, 24, 0.49, 'sine', 0.015)
-      voice(out, t, 1.56, 1190, 48, 0.64, 'noise', 0.012)
+      play(0, 1.42, [139, 98, 169, 112][v], 24, 0.49, 'sine', 0.015)
+      play(0, 1.22 + v * 0.19, 890 + v * 260, 48, 0.64, 'noise', 0.012)
+      play(0.093 + v * 0.045, 1.1, 185, 38, 0.31, 'noise', 0.024)
+      for (let i = 0; i < 5 + v; i++)
+        play(0.3 + i * 0.098, 0.18, 1200 + Math.random() * 2430, 365, 0.091, 'noise', 0.003)
       for (const n of [38, 50, 53, 57, 60, 64]) {
         voice(out, t + 0.12, 1.32, hz(n), hz(n) * 0.92, 0.084, 'triangle', 0.059)
         voice(out, t + 0.62, 1.74, hz(n - 1), hz(n - 1) * 0.85, 0.047, 'sawtooth', 0.073)
@@ -172,16 +221,19 @@ export function sound(name, pos) {
     case 'police':
     case 'ambulance': {
       const police = name === 'police'
-      const duration = police ? 2.23 : 2.6
+      const duration = (police ? 2.03 : 2.37) + v * 0.12
+      const speed = (police ? [10, 16, 6, 12] : [3.5, 5.5, 4.5, 7])[v]
       const node = audio.createOscillator(),
         amp = audio.createGain()
       node.type = 'triangle'
       const values = Float32Array.from({ length: 96 }, (_, i) => {
         const phase = i / 95
         const doppler = 1 - 0.095 * Math.tanh((phase - 0.57) * 7)
+        const wave = Math.sin(phase * Math.PI * speed)
         return (
+          pitch *
           doppler *
-          ((police ? 682 : 556) + (police ? 194 : 132) * Math.sin(phase * Math.PI * (police ? 10 : 3.5)))
+          ((police ? 682 : 556) + (police ? 194 : 132) * (v === 2 ? Math.tanh(5 * wave) : wave))
         )
       })
       node.frequency.setValueCurveAtTime(values, t, duration)
@@ -189,6 +241,16 @@ export function sound(name, pos) {
       node.connect(amp).connect(out)
       node.start(t)
       node.stop(t + duration)
+      if (police) {
+        play(1.51, 0.2, 2100, 1540, 0.13, 'noise', 0.01)
+        play(1.56, 0.14, 1190, 1190, 0.073, 'sine')
+        for (let i = 0; i < 7; i++) {
+          const f = 560 + Math.random() * 710
+          play(1.74 + i * 0.067, 0.12, f, f * 0.78, 0.036, 'triangle', 0.012)
+          play(1.74 + i * 0.067, 0.12, f * 2, 640, 0.078, 'noise', 0.012)
+        }
+        play(2.3, 0.14, 2400, 1540, 0.11, 'noise')
+      }
       break
     }
   }

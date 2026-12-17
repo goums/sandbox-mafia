@@ -49,8 +49,9 @@ function openCurb(cars, car, origin, sign) {
   return Math.floor(origin) + finish
 }
 export class Streets {
-  constructor(announce, sfx, visible = () => true) {
+  constructor(announce, sfx, visible = () => true, report = () => {}) {
     this.announce = announce
+    this.report = report
     this.sfx = sfx
     this.visible = visible
     this.cars = new Map()
@@ -206,20 +207,30 @@ export class Streets {
         car.dir = e.dir
       }
       const stage = Math.floor((a - 0.52) / 0.46)
-      if (stage !== e.stage && stage >= 0 && stage < 6) this.sfx('burst', stage % 2 === 1 ? e.foe : e)
+      if (stage !== e.stage && stage >= 0 && stage < 6)
+        this.sfx('burst', stage % 2 === 1 ? e.foe : e, stage % 2 === 1 ? e.g : e.f)
       e.stage = stage
       if (before !== e.dir && !e.shore && prev >= 0 && a < 3) this.sfx('skid', e)
       function crossed(time) {
         return a >= time && prev < time && a - time < 0.35
       }
       if (crossed(0)) this.sfx('rev', e.foe)
+      if (crossed(0.52)) this.report(e, 'gun', 'Shots fired')
       if (crossed(1.8)) this.sfx('rev', e)
       if (crossed(3.04) && e.key) this.sfx('tyre', e)
       if (crossed(3.47) && e.f.id !== 'boat') this.sfx('skid', e)
-      if (crossed(4.06) && e.key) this.sfx('crash', e)
-      if (crossed(5.16) && e.key) this.sfx('hit', e)
+      if (crossed(4.06) && e.key) {
+        this.sfx('crash', e)
+        this.report(e, 'crash', e.f.id === 'boat' ? 'Launch disabled' : 'Crash')
+      }
+      if (crossed(5.16) && e.key) {
+        this.sfx('hit', e)
+        this.report(e, 'skull', 'Killed')
+      }
       if (crossed(4.23)) this.sfx('police', e.police)
       if (crossed(5.8) && e.key) this.sfx('ambulance', e.ambulance)
+      if (crossed(6.1)) this.report(e, 'siren', 'Police arrive')
+      if (crossed(7.46) && e.key) this.report(e, 'cross', 'Ambulance arrives')
     }
   }
 }

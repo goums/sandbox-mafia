@@ -6,12 +6,13 @@ An isometric, read-only RTS view of anonymous cloud sandbox activity. Fifteen fa
 
 ## Play
 
-- Drag or use the arrow keys to pan. Scroll, pinch, or use `+` / `-` to zoom. Click the minimap to jump, the title to return downtown, or the overview button to see all family districts and their surroundings.
-- Select a ride for its rap sheet and a spoken line. A family sign opens its roster, including vehicles behind buildings. **Biggest family** ranks the whole city by running units or their combined vCPU. `Esc` closes a panel.
+- Drag or use the arrow keys to pan. Scroll, pinch, or use `+` / `-` to zoom. The closest view still fits a block and its streets. Click a crest or quarter on the minimap to fly to that HQ, the title to return downtown, or the overview button for the whole city.
+- Select a ride for its rap sheet and a spoken line. A family sign opens its roster, including vehicles behind buildings. **Biggest family** opens by default at widths of 1200 px and above. It ranks families by running units or their combined vCPU. `Esc` closes a panel.
+- Counting only running units, a quarter goes from a quiet storefront (0) to a lit clubhouse (1–2), full HQ (3–6) or empire (7+). The construction sweep reveals the next stage. Parked cars on private lots are scenery, not units.
 - A chevron means **on the job**; a down arrow means **arriving**; Z means **lying low**; an up arrow means **leaving**; ! means **busted**. A stop seen during play triggers a rival hit. A crossed-out wreck stays until the producer drops that recent stop. Old wrecks don’t replay their deaths on page load. Skirmishes are theatrical and don't change sandbox state. Click a street alert to watch.
 - **Demo** is a local v1 producer. Use **Start a turf war** on a family roster or **Force stop** on a ride’s rap sheet. The demo never controls or contacts providers’ APIs. Web Speech availability and voices depend on the OS/browser; lines also appear as text.
-- Click a street alert to follow a pursuit. Select Boat’s **Start a turf war** to watch a launch confront a car along the quay. Police respond to skirmishes and ambulances to hits. Only the feed determines a sandbox’s status.
-- Click or tap to start the original Web Audio score. The speaker button mutes speech, ambient sound and events together.
+- The side feed shows up to five recent events, newest first. Click one to visit a family, find a ride or follow the action. Select Boat’s **Start a turf war** to watch a launch confront a car along the quay. Police respond to skirmishes and ambulances to hits. Only the feed determines a sandbox’s status.
+- Click or tap to start the original Web Audio score. Synthesized effects vary between plays, with different family gun tones, ricochets, engine profiles and police radio chatter. The speaker button mutes speech, ambient sound and events together.
 
 ## Run locally
 

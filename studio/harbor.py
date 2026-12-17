@@ -1,5 +1,6 @@
 import random
-from math import cos, sin, pi
+from math import cos, pi, sin
+
 from forge import (
     BRANDS,
     box,
@@ -20,7 +21,19 @@ from forge import (
     tube,
 )
 from streets import IRON, IVORY, STONE, lamp, mobster
-from venues import ONYX, OAK, GILT, GOLD, MARBLE, SMOKE, LEAD, band, window_wall, awning, sign
+from venues import (
+    GILT,
+    GOLD,
+    LEAD,
+    MARBLE,
+    OAK,
+    ONYX,
+    SMOKE,
+    awning,
+    band,
+    sign,
+    window_wall,
+)
 
 BLUE = metal("26429b", 0.35, 0.37)
 RED = metal("c73428", 0.22, 0.47)
@@ -34,7 +47,12 @@ def guard(x, y, z, r):
         q = y + r * sin(a)
         rod((p, q, z), (p, q, z + 9), 0.41, ONYX)
         for h in [4, 9]:
-            rod((p, q, z + h), (x + r * cos(b), y + r * sin(b), z + h), 0.49, GILT if h == 9 else ONYX)
+            rod(
+                (p, q, z + h),
+                (x + r * cos(b), y + r * sin(b), z + h),
+                0.49,
+                GILT if h == 9 else ONYX,
+            )
 
 
 def beacon(x, y):
@@ -42,7 +60,15 @@ def beacon(x, y):
     cyl(x, y, 6, 23, 4, IVORY, 0.8)
     for i in range(5):
         r = 20 - i * 1.84
-        lathe(x, y, 10 + 15 * i, [(0, r), (15, r - 1.84)], IVORY if i % 2 == 0 else RED, 40, 0.16)
+        lathe(
+            x,
+            y,
+            10 + 15 * i,
+            [(0, r), (15, r - 1.84)],
+            IVORY if i % 2 == 0 else RED,
+            40,
+            0.16,
+        )
         if i % 2 == 0:
             for axis in ("x", "y"):
                 u, v = (x + r - 0.87, y) if axis == "x" else (x, y + r - 0.87)
@@ -55,7 +81,12 @@ def beacon(x, y):
     cyl(x, y, 96, 9, 15, glow("ffdd87", 10), 0.31, 32)
     for k in range(8):
         a = k * pi / 4
-        rod((x + 9 * cos(a), y + 9 * sin(a), 94), (x + 9 * cos(a), y + 9 * sin(a), 112), 0.62, GILT)
+        rod(
+            (x + 9 * cos(a), y + 9 * sin(a), 94),
+            (x + 9 * cos(a), y + 9 * sin(a), 112),
+            0.62,
+            GILT,
+        )
     lathe(x, y, 111, [(0, 13), (1, 13), (3, 10), (7, 7), (10, 1)], RED, 32, 0.4)
     lathe(x, y, 121, [(0, 3), (5, 1), (11, 0.33)], GILT, 12, 0.18)
     oval(x, y, 132, 0.86, 0.86, 0.86, GOLD)
@@ -87,7 +118,7 @@ def crate(x, y, z):
         box(x + n * 3.5, y, z + 14, 0.44, 14.5, 0.45, OAK, 0.11)
 
 
-def wharf():
+def wharf(tier=2):
     reset()
     moon(3.5)
     random.seed(984)
@@ -102,7 +133,7 @@ def wharf():
         if j % 2 == 0:
             cyl(x, 19, 3, 2.34, 4, ONYX, 0.17)
             cyl(x, 19, 7, 3, 1.26, GILT, 0.16)
-    for x in [-99, 0, 99]:
+    for x in sorted([0, -99, 99][: tier + 1]):
         for side in [-1, 1]:
             box(x + side * 9, 71, -6, 4, 105, 7, "532f20", 0.65)
         for j in range(18):
@@ -123,24 +154,39 @@ def wharf():
                 cyl(u, y, -16, 2.25, 24, "6a422e", 0.45)
                 cyl(u, y, 5.4, 2.44, 2, IVORY, 0.28)
                 if j:
-                    tube([(u, y - 30 * t / 8, 5 - 3.9 * sin(t * pi / 8)) for t in range(9)], 0.37, "cb9557")
+                    tube(
+                        [(u, y - 30 * t / 8, 5 - 3.9 * sin(t * pi / 8)) for t in range(9)],
+                        0.37,
+                        "cb9557",
+                    )
         lamp(x + 10, 115, 22)
-    for y in [-107, -86, -65]:
+    for y in [-107, -86, -65][: tier + 1 if tier < 3 else 0]:
         container(82, y, 3.6, ["d3603b", "2652af", "d19a45"][(-y - 65) // 21])
-    container(82, -93, 22, "478f92")
-    for k in range(6):
+    if tier == 2:
+        container(82, -93, 22, "478f92")
+    if tier == 3:
+        window_wall(80, -86, 4, 53, 55, 4, 13, 10, BLUE, MARBLE, 1)
+        for k in range(3):
+            band(80, -86, 56 + k * 4, 59 - k * 7, 61 - k * 7, MARBLE, 4, 3)
+            band(80, -86, 59 + k * 4, 59 - k * 7, 61 - k * 7, glow("4382ff", 4), 4, 1)
+        awning(80, -58, 18, 49, BLUE)
+    for k in range(min(6, tier * 3)):
         crate(62 + (k % 3) * 15, -27 + 15 * (k // 3), 3.6)
-    for k in [0, 1]:
-        crate(67 + k * 15, -23, 17.7)
+    if tier >= 2:
+        for k in [0, 1]:
+            crate(67 + k * 15, -23, 17.7)
     beacon(-96, -12)
     lamp(117, 8, 31)
     lamp(-115, -89, 30)
-    box(-10, -55, 3, 92, 72, 68, SMOKE, 0.95, 4, hidden=True)
-    mobster(-34, 7, "252338", BRANDS[0])
-    mobster(7, 5, "252338", BRANDS[0])
-    light((-16, -4, 19), "ffac4f", 100, 6)
+    if tier >= 2:
+        box(-10, -55, 3, 92, 72, 68, SMOKE, 0.95, 4, hidden=True)
+    if tier:
+        mobster(-34, 7, "252338", BRANDS[0])
+        mobster(7, 5, "252338", BRANDS[0])
+        light((-16, -4, 19), "ffac4f", 100, 6)
     realize()
-    pack(render("yard-0", 544, 384, 2.5, 36, bloom=0.51), "yard-0")
+    name = "yard-0" if tier == 2 else f"pier-{tier}"
+    pack(render(name, 544, 384, 2.5, 36, bloom=0.51), name)
 
 
 def clubhouse():
@@ -163,7 +209,12 @@ def clubhouse():
     sign("PIER 9", 0, 41, 21, 72, 17, glow("4382ff", 3))
     for k in range(2):
         y = -16 + k * 32
-        roof = [(-52, y - 19, 49), (52, y - 19, 49), (52, y + 19, 49), (-52, y + 19, 49)]
+        roof = [
+            (-52, y - 19, 49),
+            (52, y - 19, 49),
+            (52, y + 19, 49),
+            (-52, y + 19, 49),
+        ]
         loft([roof, rect(0, y, 63, 90, 1.8)], BLUE, 0.66)
         for j in range(-5, 6):
             x = 8.6 * j
@@ -194,4 +245,5 @@ def buoy():
 if __name__ == "__main__":
     buoy()
     clubhouse()
-    wharf()
+    for stage in range(4):
+        wharf(stage)

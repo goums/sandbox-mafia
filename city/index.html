@@ -34,15 +34,15 @@
         <button id="help" class="plate" aria-label="How to play">?</button>
       </nav>
     </header>
-    <button class="plate" id="radar" title="Jump on the city map">
+    <div class="plate" id="radar" aria-label="Vibe City districts">
       <span>Vibe City</span>
-      <canvas id="mini" width="380" height="198"></canvas>
+      <div id="quarters">
+        <canvas id="mini" width="504" height="312"></canvas>
+      </div>
       <small id="totals"></small>
-    </button>
-    <div id="dispatch">
-      <button id="event" class="plate" hidden></button>
-      <div id="note" hidden></div>
     </div>
+    <div id="dispatch" role="log" aria-label="City events"></div>
+    <div id="note" hidden></div>
     <div id="camera">
       <button
         class="plate"

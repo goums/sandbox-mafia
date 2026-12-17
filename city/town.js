@@ -1,6 +1,7 @@
 import { mix, random, xy } from './ink.js'
 import { assets } from './assets.js'
 import { block, slope, families } from './families.js'
+import { vehicle } from './vehicles.js'
 
 const border = (n, h, t = 14) => [
   [-n + t, -n, h],
@@ -13,9 +14,14 @@ const border = (n, h, t = 14) => [
   [-n, -n + t, h],
 ]
 const heights = [112, 185, 180, 167, 153, 160, 130, 137, 136, 142, 182, 166, 144, 151, 138]
-const growth = (count) => Math.min(1, Math.sqrt(count / 20))
+export function tier(count) {
+  return count >= 7 ? 3 : count >= 3 ? 2 : count > 0 ? 1 : 0
+}
+export const quarters = ['Storefront', 'Clubhouse', 'Headquarters', 'Empire']
 export function height(f, count) {
-  return heights[f.index] * (0.84 + 0.24 * growth(count)) + (f.index === 0 ? 36 : 0)
+  const level = tier(count)
+  const roof = [71, 109, heights[f.index], heights[f.index] * 1.09][level]
+  return roof + (f.index === 0 ? 36 : 0)
 }
 export function outskirts(p) {
   const rand = random(663)
@@ -165,15 +171,15 @@ function buoy(p, x, y) {
   p.c.drawImage(assets.buoy, x - 26, y - 37, 52, 52)
   p.glow(x, y - 24, 19, '#ff4736', 0.66)
 }
-export function district(p, f, count) {
-  const k = growth(count),
+export function district(p, f, level) {
+  const k = level / 3,
     dock = f.index === 0
   const c = p.c
   c.imageSmoothingQuality = 'high'
   if (!dock) {
     p.face('#0b14267a', border(132, -5))
   } else {
-    for (const x of [-99, 0, 99]) {
+    for (const x of [0, -99, 99].slice(0, level + 1)) {
       const [u, v] = xy(x + 10, 115)
       p.glow(u, v + 16, 52, '#f89639', 0.5, 0.56)
       for (let i = 0; i < 16; i++) {
@@ -182,10 +188,20 @@ export function district(p, f, count) {
       }
     }
   }
-  c.drawImage(assets['yard-' + f.index], -272, -228, 544, 384)
+  const style = ['briq', 'depot', 'avrea'].includes(f.id)
+    ? 'mill'
+    : ['lizard', 'superserve', 'styne', 'luxor'].includes(f.id)
+      ? 'villa'
+      : ['instabox', 'runcloud', 'orble'].includes(f.id)
+        ? 'marina'
+        : '3'
+  const quiet = style === 'mill' ? 'yard' : style === 'villa' || style === 'marina' ? 'garden' : 0
+  const yard =
+    level === 2 ? 'yard-' + f.index : dock ? 'pier-' + level : 'grounds-' + [quiet, 1, null, style][level]
+  c.drawImage(assets[yard], -272, -228, 544, 384)
   if (!dock) {
     const r = 111 + 12 * k,
-      colour = mix(f.color, '#ffffff', 0.23)
+      colour = level ? mix(f.color, '#ffffff', 0.23) : mix(f.color, '#45536c', 0.7)
     for (const a of [-1, 1])
       for (const b of [-1, 1]) {
         p.wire(
@@ -198,27 +214,95 @@ export function district(p, f, count) {
         )
       }
     for (const a of [-1, 1]) {
-      for (const [x, y] of [
-        [114 * a, -41 * a],
-        [-60 * a, 114 * a],
-      ])
-        p.glow(...xy(x, y, 39), 19, '#ffb141', 0.45)
+      p.glow(...xy(114 * a, -41 * a, 39), 19, '#ffb141', 0.27 + 0.18 * k)
+      if (level) p.glow(...xy(-60 * a, 114 * a, 39), 19, '#ffb141', 0.45)
     }
-    p.glow(...xy(104, 100, 39), 17, '#ffb141', 0.45)
+    if (level === 2) p.glow(...xy(104, 100, 39), 17, '#ffb141', 0.45)
+    if (level === 3) {
+      for (const side of [-1, 1]) {
+        if (style === '3') p.glow(side * 154, side === 1 ? -121 : -90, 40, '#ffb144', 0.62)
+        p.glow(side * 151, 4, 75, f.color, 0.35, 0.54)
+      }
+    }
   } else {
     p.glow(-84, -179, 42, '#ffd66b', 0.69)
-    for (const x of [-99, 0, 99]) p.glow(...xy(x + 10, 115, 31), 19, '#ffb141', 0.56)
+    for (const x of [0, -99, 99].slice(0, level + 1)) p.glow(...xy(x + 10, 115, 31), 19, '#ffb141', 0.56)
   }
   const x = dock ? 45 : 0,
     y = dock ? -36 : -4
   c.save()
   c.translate(x, y)
-  const w = 0.94 + 0.09 * k,
-    h = 0.84 + 0.24 * k
-  c.scale(w, h)
-  p.glow(0, 5, 133, '#090f20', 0.62, 0.54)
-  p.glow(-58, 34, 64, '#ff9f4f', 0.38, 0.47)
-  c.drawImage(assets['hq-' + f.index], -156, -229, 312, 312)
+  p.glow(0, 5, level < 2 ? 96 : 133, '#090f20', 0.79, 0.54)
+  if (level) p.glow(-58, 34, 64, '#ff9f4f', 0.38, 0.47)
+  if (level < 2) {
+    c.drawImage(
+      assets['stores-' + level],
+      (f.index % 5) * 352,
+      Math.floor(f.index / 5) * 352,
+      352,
+      352,
+      -88,
+      -129,
+      176,
+      176,
+    )
+  } else {
+    if (level === 3) {
+      p.glow(0, -61, 167, f.color, 0.52)
+      c.scale(1.04, 1.09)
+    }
+    c.drawImage(assets['hq-' + f.index], -156, -229, 312, 312)
+  }
+  c.restore()
+  if (!dock && level > 0) {
+    p.density = 3
+    const bays =
+      level === 3
+        ? [
+            [91, -4, 0],
+            [91, 35, 2],
+            [12, 93, 1],
+            [-29, 93, 1],
+          ]
+        : level === 2
+          ? [
+              [89, 48, 2],
+              [-8, 101, 1],
+            ]
+          : [[85, 5, 2]]
+    for (const [u, v, dir] of bays)
+      vehicle(p, { family: f, cpu: 2, ram: 4 }, ...xy(u, v, 4), dir, 0.72, 'sleeping', true)
+  }
+}
+
+export function construction(p, item, elapsed) {
+  const { previous, canvas, level } = item
+  const up = level > previous.level
+  const c = p.c
+  const progress = Math.min(1, elapsed / 1.12)
+  const k = progress * progress * (3 - 2 * progress)
+  const y = 155 - (up ? k : 1 - k) * 383
+  c.save()
+  c.beginPath()
+  c.rect(-290, -260, 580, y + 260)
+  c.clip()
+  c.drawImage(up ? previous.canvas : canvas, -290, -260, 580, 520)
+  c.restore()
+  c.save()
+  c.beginPath()
+  c.rect(-290, y, 580, 260 - y)
+  c.clip()
+  c.drawImage(up ? canvas : previous.canvas, -290, -260, 580, 520)
+  c.restore()
+  const width = Math.max(56, 226 - Math.abs(y + 8) * 0.84)
+  c.save()
+  c.globalAlpha = Math.sin(progress * Math.PI)
+  for (let a = -width; a < width - 28; a += 28) {
+    p.line('#f3ca84bc', 1, [a, y], [a, y - 24], [a + 28, y], [a + 28, y - 24], [a, y - 24])
+    p.disc(a, y - 24, 1.7, '#fff5c1')
+  }
+  p.line('#ffce72', 2, [-width, y], [width, y])
+  p.glow(0, y, width, '#ffb64a', 0.54, 0.19)
   c.restore()
 }
 
