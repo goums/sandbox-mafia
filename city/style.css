@@ -420,6 +420,50 @@ nav #rank {
   height: 24px;
   color: var(--color);
 }
+.duel {
+  display: grid;
+  grid-template-columns: 1fr 94px 1fr;
+  gap: 0;
+  text-align: center;
+  padding: 8px 4px;
+  border-right: 3px solid var(--rival);
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--color) 18%, var(--ink)),
+    var(--panel) 39% 61%,
+    color-mix(in srgb, var(--rival) 18%, var(--ink))
+  );
+}
+.duel .mark,
+.duel svg {
+  display: block;
+  width: 27px;
+  height: 27px;
+  margin: 0 auto 4px;
+}
+.duel svg {
+  width: 41px;
+  color: var(--gold);
+}
+.duel strong,
+.duel small {
+  margin: 0;
+  line-height: 13px;
+}
+.duel strong {
+  font-size: 10px;
+  letter-spacing: 0.45px;
+}
+.duel small {
+  font-size: 11px;
+  font-weight: 600;
+}
+.duel[data-kind='skull'] span:last-child .mark {
+  filter: grayscale(1);
+}
+.duel[data-kind='skull'] span:last-child small {
+  color: #ff907d;
+}
 .bulletin[data-kind='cross'] svg,
 .bulletin[data-kind='skull'] svg {
   color: #ff907d;
@@ -747,6 +791,25 @@ blockquote {
   .bulletin svg {
     width: 18px;
     height: 18px;
+  }
+  .duel {
+    padding: 5px 2px;
+    gap: 0;
+    grid-template-columns: 1fr 84px 1fr;
+  }
+  .duel .mark,
+  .duel svg {
+    width: 21px;
+    height: 21px;
+    margin-bottom: 2px;
+  }
+  .duel svg {
+    width: 32px;
+  }
+  .duel strong,
+  .duel small {
+    font-size: 9px;
+    letter-spacing: -0.1px;
   }
   #note {
     bottom: 174px;

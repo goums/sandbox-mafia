@@ -15,12 +15,6 @@ const icons = {
   mute: '<path d="M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3.2" d="M8 8h.1m4 4h.1m4 4h.1"/>',
   frame: '<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M8 12l4-4 4 4-4 4z"/>',
-  fight: '<path d="M2 3l4 1 14 14-2 2L4 6zM15 20l5-5M2 21l7-7m6-6 5-5-1 4-3 3M4 15l5 5"/>',
-  gun: '<path d="M3 6h18v5H10l-2 8H3l2-8H3zm7 5v4h4l1-4M6 7v2m3-2v2"/>',
-  target:
-    '<circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/>',
-  skull:
-    '<path d="M7 16a8 8 0 1 1 10 0v5H7zm3 5v-3m4 3v-3"/><path fill="currentColor" d="M8 10h2v2H8zm6 0h2v2h-2z"/>',
   siren: '<path d="M5 18v-5a7 7 0 0 1 14 0v5M3 18h18v3H3zM9 13q0-3 3-3M3 5l-2-2m20 2 2-2M12 3V1"/>',
   cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>',
   car: '<path d="M3 11l3-6h12l3 6v7H3zm0 0h18M6 18v2m12-2v2m-11-6h1m8 0h1"/>',
@@ -29,7 +23,18 @@ const icons = {
   up: '<path d="M2 18l7-7 4 4 9-10m-8 0h8v8"/>',
   down: '<path d="M2 6l7 7 4-4 9 10m-8 0h8v-8"/>',
   crash: '<path d="M3 18l4-5-5-6 8 2 3-7 2 7 7-2-5 7 4 5-8-3-4 6v-6z"/>',
-  launch: '<path d="M3 13l9-4 9 4-4 6H7zm4-2V6h10v5M12 6V3M2 21q3 2 5 0 3 2 5 0 3 2 5 0 3 2 5 0"/>',
+}
+const pistol =
+  '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 8h2V6h2v2h8V7h2v5h-4l-1 4H6l-1 4H1l2-8H1zm6 4-.6 2.5H9L9.6 12z"/>'
+const rifle =
+  '<path fill="currentColor" stroke="none" d="M2 10h6l2-1h12v1h9V9h3v4H22v1h-7l-1 4h-3l1-4H8l-6 2z"/><circle cx="19" cy="16" r="2.4" fill="currentColor" stroke="none"/>'
+const reticle = '<circle cx="18" cy="12" r="9"/><path d="M18 1v4m0 14v4M4 12h7m14 0h7"/>'
+const duels = {
+  fight: `<g transform="rotate(32 18 12)">${rifle}</g><g transform="translate(36 0) scale(-1 1) rotate(32 18 12)">${rifle}</g>`,
+  gun: `${pistol}<g transform="translate(36 0) scale(-1 1)">${pistol}</g><path d="m16 3 2 3 2-3m-2 7v1m-2 6 2-3 2 3"/>`,
+  target: `${reticle}<circle cx="18" cy="12" r="4.4"/><circle cx="18" cy="12" r="1" fill="currentColor"/>`,
+  skull: `${reticle}<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M14.5 15a5.7 5.7 0 1 1 7 0v2.5h-2V16h-1v1.5h-1V16h-1v1.5h-2zM14 10l3 1v2h-2zm8 0-3 1v2h2z"/>`,
+  launch: `<circle cx="10" cy="5" r="3"/><path d="M10 8v13M5 10h10M2 14q1 6 8 7 7-1 8-7M2 17v-3l3 1m10 0 3-1v3"/><g transform="translate(18 -1)">${pistol}</g>`,
 }
 const icon = (id) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id]}</svg>`
@@ -76,13 +81,22 @@ let t = 0,
   sort = 'running',
   family,
   lastEvent
-function notice({ f, kind, label, detail, key, scene, caption }) {
+function notice({ f, kind, label, detail, key, scene, rival }) {
   const row = document.createElement('button')
   row.className = 'bulletin'
   row.dataset.kind = kind
   row.style.setProperty('--color', mix(f.color, '#ffffff', 0.33))
-  const text = caption ?? (detail ? `${f.name} · ${detail}` : f.name)
-  row.innerHTML = `${icon(kind)}<span><strong>${label}</strong><small>${text}</small></span>${mark(f)}`
+  if (rival) {
+    row.classList.add('duel')
+    row.style.setProperty('--rival', kind === 'skull' ? '#ff907d' : mix(rival.color, '#ffffff', 0.33))
+    row.ariaLabel = `${f.name} → ${rival.name}: ${label}`
+    row.innerHTML = `<span>${mark(f)}<small>${f.name}</small></span>
+      <span><svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${duels[kind]}</svg><strong>${label}</strong></span>
+      <span>${mark(rival)}<small>${rival.name}</small></span>`
+  } else {
+    const text = detail ? `${f.name} · ${detail}` : f.name
+    row.innerHTML = `${icon(kind)}<span><strong>${label}</strong><small>${text}</small></span>${mark(f)}`
+  }
   row.onclick = () => {
     close()
     if (scene) view.showFight(scene)
@@ -94,22 +108,10 @@ function notice({ f, kind, label, detail, key, scene, caption }) {
   if (dispatch.childElementCount > 5) dispatch.lastElementChild.remove()
 }
 function report(scene, kind, label) {
-  const { f, g, shore } = scene
-  const captions = {
-    target: `${g.name} → ${f.name}`,
-    skull: `${f.name} lost a ride`,
-    gun: `${f.name} vs. ${g.name}`,
-    fight: `${f.name} vs. ${g.name}`,
-    launch: `${f.name} vs. ${g.name}`,
-  }
-  notice({
-    f: kind === 'target' ? g : f,
-    kind,
-    label,
-    caption: captions[kind],
-    detail: shore ? 'Waterfront' : f.place,
-    scene,
-  })
+  const { f, g, shore, key } = scene
+  if (duels[kind]) {
+    notice({ f: key ? g : f, rival: key ? f : g, kind, label, scene })
+  } else notice({ f, kind, label, detail: shore ? 'Waterfront' : f.place, scene })
 }
 function announce(e) {
   lastEvent = e
