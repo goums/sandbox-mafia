@@ -276,7 +276,6 @@ try {
 }
 load(combine([]), 'connecting')
 subscribe(sources, load)
-if (innerWidth >= 1200) ranking()
 view.home(true)
 let last = performance.now()
 function frame(now) {

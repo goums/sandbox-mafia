@@ -52,9 +52,8 @@ const coord = (x, y) => [(x - w / 2) / cam.z + cam.x, (y - h / 2) / cam.z + cam.
 const fitZoom = () => Math.min(w / 3040, h / 1790)
 const zoom = (z) => clamp(z, fitZoom() * 0.93, Math.min(1.58, w / 662, h / 450))
 export const home = (instant = false) => {
-  const inset = w >= 1200 ? sidebar() : 0
-  const z = zoom(clamp(Math.min((w - 156 - inset) / 1360, h / 830), 0.55, 1.45))
-  move(inset / (2 * z), inset ? -112 : -38, z)
+  const z = clamp(Math.min((w - 156) / 1360, h / 830), 0.55, 1.45)
+  move(0, -38, z)
   if (instant) {
     Object.assign(cam, goal)
     goal = null
