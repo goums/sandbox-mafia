@@ -203,7 +203,7 @@ aside .action {
   text-shadow: 0 2px #151522;
 }
 #offer small {
-  font-size: 12px;
+  font-size: 16px;
   color: #eee1ce;
 }
 .trial {
@@ -732,11 +732,11 @@ blockquote {
   #offer img {
     width: 30px;
   }
-  #offer small,
-  .trial {
-    font-size: 11px;
+  #offer small {
+    font-size: 14px;
   }
   .trial {
+    font-size: 11px;
     padding: 8px;
   }
 }
@@ -922,11 +922,11 @@ blockquote {
     gap: 5px;
     padding-right: 4px;
   }
-  #offer small,
-  .trial {
-    font-size: 10px;
+  #offer small {
+    font-size: 13px;
   }
   .trial {
+    font-size: 10px;
     padding: 8px 6px;
   }
   #brand img:last-child {
