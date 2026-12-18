@@ -165,10 +165,12 @@ export function sync(world, reset = false) {
     total += s.running
     cpu += s.cpu
     tag.lastChild.textContent = s.running
-    tag.title = `${f.place} · ${quarters[tier(s.running)]} · ${s.running} running · ${s.status}`
+    tag.title = `${f.place} · ${quarters[tier(s.running)]} · ${s.running} running · ${s.temporarilyOffline ? 'Temporarily offline' : s.status}`
     tag.classList.toggle('idle', !s.running)
+    tag.toggleAttribute('data-offline', !!s.temporarilyOffline)
     const pin = get(`mini-${f.id}`)
     pin.classList.toggle('idle', !s.running)
+    pin.toggleAttribute('data-offline', !!s.temporarilyOffline)
     pin.title = `${f.name} · ${tag.title}`
   }
   get('totals').innerHTML = `<b>${total}</b> running &nbsp;·&nbsp; <b>${cpu}</b> vCPU`

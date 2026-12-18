@@ -95,14 +95,22 @@ export function combine(snapshots) {
       }
     }
   }
+  for (const s of stats.values()) {
+    if (s.status === 'error') {
+      s.status = 'offline'
+      s.temporarilyOffline = true
+    }
+  }
   return { stats, units }
 }
 
 export function activity(previous, current) {
   const changes = []
+  const interrupted = (f) =>
+    previous.stats.get(f).temporarilyOffline || current.stats.get(f).temporarilyOffline
   for (const unit of current.units.values()) {
     const old = previous.units.get(unit.key)
-    if (old?.state === unit.state || unit.state === 'stopped') continue
+    if (old?.state === unit.state || unit.state === 'stopped' || interrupted(unit.family)) continue
     if (unit.state === 'sleeping')
       changes.push({ kind: 'moon', label: 'Lying low', f: unit.family, key: unit.key })
     else if (!old || (unit.state === 'running' && old.state === 'sleeping'))
@@ -116,7 +124,7 @@ export function activity(previous, current) {
   for (const f of families) {
     const count = current.stats.get(f).running,
       delta = count - previous.stats.get(f).running
-    if (delta)
+    if (delta && !interrupted(f))
       changes.push({
         f,
         kind: delta > 0 ? 'up' : 'down',
@@ -126,8 +134,14 @@ export function activity(previous, current) {
   }
   const leader = (world) =>
     families.reduce((a, b) => (world.stats.get(b).running > world.stats.get(a).running ? b : a))
-  const f = leader(current)
-  if (current.stats.get(f).running && (f !== leader(previous) || !previous.stats.get(f).running))
+  const f = leader(current),
+    last = leader(previous)
+  if (
+    current.stats.get(f).running &&
+    !interrupted(f) &&
+    !interrupted(last) &&
+    (f !== last || !previous.stats.get(f).running)
+  )
     changes.push({ f, kind: 'crown', label: 'Takes the lead', detail: '#1 in Vibe City' })
   return changes.slice(-5)
 }

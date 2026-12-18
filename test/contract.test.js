@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { families } from '../city/families.js'
-import { combine, decode, states, timing } from '../city/feed.js'
+import { activity, combine, decode, states, timing } from '../city/feed.js'
 import { Streets } from '../city/action.js'
 import { demo } from '../fixtures/demo.js'
 import { FORMAT, PROVIDER_IDS, STATES, validateDocument } from '../server/feed/spec.ts'
 import { createFeedProducer } from '../server/feed/producer.ts'
 
 test('the city and producer share every family and v1 column encoding', () => {
-  assert.deepEqual(
-    families.map((f) => f.id),
-    PROVIDER_IDS,
-  )
+  const visible = families.map((f) => f.id)
+  assert.deepEqual([...visible].sort(), PROVIDER_IDS.filter((id) => id !== 'avrea').sort())
+  assert.deepEqual([families[13].id, families[13].i, families[13].j], ['groundbox', 3, 0])
   assert.deepEqual(states, STATES)
-  const doc = demo(16).snapshot()
+  const doc = demo(15).snapshot()
   const { units } = decode(doc)
   assert.deepEqual(
     units.map((u) => u.family),
@@ -22,11 +21,41 @@ test('the city and producer share every family and v1 column encoding', () => {
   const { zones, ...next } = doc
   const { z, k, ...columns } = doc.units
   next.format = FORMAT
-  next.units = { ...columns, a: units.map((u) => u.ageBucket), e: units.map((u) => u.stoppedBucket) }
+  next.providers = PROVIDER_IDS.map(
+    (id) => doc.providers.find((p) => p.id === id) ?? { id, status: 'ok', live: 0, recent: 0, at: 0 },
+  )
+  next.units = {
+    ...columns,
+    p: units.map((u) => PROVIDER_IDS.indexOf(u.family.id)),
+    a: units.map((u) => u.ageBucket),
+    e: units.map((u) => u.stoppedBucket),
+  }
   validateDocument(next)
   assert.deepEqual(decode(next).units, units)
   doc.units.k[0] = 12
   assert.throws(() => decode(doc))
+})
+
+test('hidden provider units and stops never affect the roster, territory, notifications or fights', () => {
+  const doc = demo(2).snapshot()
+  doc.providers = [
+    { id: 'avrea', status: 'ok' },
+    { id: 'groundbox', status: 'ok' },
+  ]
+  const world = () => combine([decode(doc)])
+  const before = world()
+  assert.equal(before.stats.size, 15)
+  assert.equal(before.units.size, 1)
+  assert.equal(before.stats.get(families[13]).cpu, doc.units.c[1])
+  const streets = new Streets(assert.fail, assert.fail)
+  streets.update(before, 0)
+  doc.units.s[0] = states.indexOf('stopped')
+  doc.units.e[0] = Math.floor(Date.now() / 60000)
+  const after = world()
+  streets.update(after, 1)
+  assert.deepEqual(activity(before, after), [])
+  assert.equal(streets.cars.size, 1)
+  assert.equal(after.stats.get(families[13]).recent, 0)
 })
 
 test('v1 times become approximate labels, even when merged with v2', () => {

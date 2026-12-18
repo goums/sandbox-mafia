@@ -12,19 +12,18 @@ const districts = [
   ['orble', 'Orble', '#5B3FD9', 1, 0, 'Moon Plaza', 'I got eyes all over town.'],
   ['depot', 'Depot', '#00AAFF', 1, 3, 'West Terminal', 'The next shipment is on the house.'],
   ['styne', 'Styne', '#D9A07A', 0, 0, 'Old Town', 'I keep the books. You keep the change.'],
-  ['avrea', 'Avrea', '#D88D26', 3, 0, 'East Bay', 'Fast cars, faster favors.'],
-  ['archil', 'Archil', '#CA5551', 0, 3, 'The Vault', 'The family fortune is in good hands.'],
   [
     'groundbox',
     'Groundbox',
     '#E27D4E',
-    4,
-    2,
+    3,
+    0,
     'The Relay',
     'Every call on this coast goes through us.',
     'One ring for business. Two for trouble.',
     'Keep the meter running. I’ll take the long way.',
   ],
+  ['archil', 'Archil', '#CA5551', 0, 3, 'The Vault', 'The family fortune is in good hands.'],
 ]
 
 export const block = 340

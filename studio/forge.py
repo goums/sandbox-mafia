@@ -31,9 +31,8 @@ BRANDS = [
     "5B3FD9",
     "00AAFF",
     "D9A07A",
-    "D88D26",
-    "CA5551",
     "E27D4E",
+    "CA5551",
 ]
 SCALE = 0.1
 PROJECTION = 0.51

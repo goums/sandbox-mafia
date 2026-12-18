@@ -18,9 +18,8 @@ const names = [
   'Moonbeam',
   'Night Freight',
   'Town Taxi',
-  'Aurelia',
-  'Reserve',
   'Copper Courier',
+  'Reserve',
 ]
 const buttons = [...document.querySelectorAll('button')]
 let variant = 1

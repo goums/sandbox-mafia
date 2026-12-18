@@ -87,6 +87,7 @@ let t = 0,
   family,
   quote
 function notice({ f, kind, label, detail, key, scene, rival }) {
+  if (world.stats.get(f).temporarilyOffline || world.stats.get(rival)?.temporarilyOffline) return
   const row = document.createElement('button')
   row.className = 'bulletin'
   row.dataset.kind = kind
@@ -140,6 +141,7 @@ function open(type, title, html) {
   aside.scrollTop = scroll
 }
 const button = (id, text) => `<button id="${id}" class="action">${text}</button>`
+const outage = (s) => (s.temporarilyOffline ? 'data-offline title="Temporarily offline"' : '')
 function ranking() {
   const order = [...families].sort((a, b) => world.stats.get(b)[sort] - world.stats.get(a)[sort])
   open(
@@ -150,7 +152,7 @@ function ranking() {
     ${order
       .map((f, i) => {
         const s = world.stats.get(f)
-        return `<button class="row" data-f="${f.id}"><small>${i + 1}</small>${mark(f)}<span>${f.name}</span>${s.status !== 'ok' ? `<em>${s.status}</em>` : ''}<b>${s[sort]}</b></button>`
+        return `<button class="row" data-f="${f.id}" ${outage(s)}><small>${i + 1}</small>${mark(f)}<span>${f.name}</span>${s.status !== 'ok' ? `<em>${s.status}</em>` : ''}<b>${s[sort]}</b></button>`
       })
       .join('')}`,
   )
@@ -175,7 +177,7 @@ function familySheet() {
     `<div class="mug">${mark(f)}<h2>${f.name}</h2></div>
     <p>${quarters[tier(s.running)]} · ${s.running} on the job · ${s.cpu} vCPU · ${s.recent} killed</p>
     <div class="crew">${members.map((c) => `<button class="row">${c.id}<span></span><b style="color:${signals[c.state]}">${stateNames[c.state]}</b></button>`).join('') || '<p>No crew in this district.</p>'}</div>
-    <p>Provider: ${s.status} · ${s.live} live</p>${button('back', 'All families')}`,
+    <p ${outage(s)}>Provider: ${s.status} · ${s.live} live</p>${button('back', 'All families')}`,
   )
   panel.querySelectorAll('.row').forEach((b, i) => (b.onclick = () => openUnit(members[i])))
   $('#back').onclick = () => {

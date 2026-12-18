@@ -13,7 +13,7 @@ const border = (n, h, t = 14) => [
   [-n, n - t, h],
   [-n, -n + t, h],
 ]
-const heights = [112, 185, 180, 167, 153, 160, 130, 137, 136, 142, 182, 166, 144, 151, 138, 170]
+const heights = [112, 185, 180, 167, 153, 160, 130, 137, 136, 142, 182, 166, 144, 170, 138]
 export function tier(count) {
   return count >= 7 ? 3 : count >= 3 ? 2 : count > 0 ? 1 : 0
 }
@@ -188,7 +188,7 @@ export function district(p, f, level) {
       }
     }
   }
-  const style = ['briq', 'depot', 'avrea'].includes(f.id)
+  const style = ['briq', 'depot'].includes(f.id)
     ? 'mill'
     : ['lizard', 'superserve', 'styne', 'luxor'].includes(f.id)
       ? 'villa'

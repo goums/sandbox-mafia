@@ -2,7 +2,7 @@
 
 [Watch the live city](https://goums.github.io/sandbox-mafia/) · [Motor Pool](https://goums.github.io/sandbox-mafia/motor-pool.html)
 
-An isometric, read-only view of anonymous cloud sandbox activity. Sixteen families split Vibe City. Each marked car or launch is one sandbox; CPU and RAM set its size. Running units grow the family’s territory and headquarters. Boat operates on the water at Pier 9. Groundbox runs The Relay on the eastern waterfront. Unmarked taxis, delivery trucks, emergency vehicles and people are ambient characters, never feed units.
+An isometric, read-only view of anonymous cloud sandbox activity. Fifteen families split Vibe City. Each marked car or launch is one sandbox; CPU and RAM set its size. Running units grow the family’s territory and headquarters. Boat operates on the water at Pier 9. Groundbox runs The Relay in East Bay. Providers without a district are excluded from the map, totals and events. Unmarked taxis, delivery trucks, emergency vehicles and people are ambient characters, never feed units.
 
 ## Play
 
@@ -56,7 +56,7 @@ From a checkout, `npm ci` installs the development tools and builds the producer
 
 Vibe City uses original Blender models rendered by Cycles for the game's fixed isometric view. The city, headquarters and vehicle views are baked separately. The browser composites the resulting WebP layers in depth order with live traffic, lights and combat effects. It doesn't require WebGL, a GPU or Blender to play. See the [studio](studio/README.md) for editable scene sources and baking instructions.
 
-Open `motor-pool.html` to compare all 16 families' compact, signature and touring models. Click a vehicle to see the reverse angle. Boat's cars appear only in the showroom; its units are launches on the water in the game.
+Open `motor-pool.html` to compare all 15 families' compact, signature and touring models. Click a vehicle to see the reverse angle. Boat's cars appear only in the showroom; its units are launches on the water in the game.
 
 The HUD, iconography and synthesized effects are original. Provider marks are loaded at runtime; see [LOGOS.md](LOGOS.md).
 

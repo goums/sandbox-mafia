@@ -634,6 +634,10 @@ section p {
   font: 12px Arial;
   color: #a5acb9;
 }
+[data-offline] {
+  color: #acb6c6;
+  filter: grayscale(1);
+}
 .row:first-of-type small {
   color: var(--gold);
 }

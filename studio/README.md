@@ -30,7 +30,7 @@ SAVE_BLEND=1 python studio/venues.py 1
 SAVE_BLEND=1 python studio/motor.py 1
 ```
 
-Open `hq-1.blend` or `car-1-1-0.blend` from the cache in Blender. Numbering follows the provider order in `city/families.js`, starting at zero. `venues.py` and `streets.py` take optional indices 1–15; `harbor.py` supplies district 0. `motor.py` with indices renders individual signature models to the cache. Without arguments it renders all vehicles and writes the atlas. `REPACK=1 python studio/motor.py` reuses a complete cache. `SAMPLES` defaults to eight; use one for quick lighting tests.
+Open `hq-1.blend` or `car-1-1-0.blend` from the cache in Blender. Numbering follows the district order in `city/families.js`, starting at zero, not feed order. `venues.py` and `streets.py` take optional indices 1–14; `harbor.py` supplies district 0. `motor.py` with indices renders individual signature models to the cache. Without arguments it renders all vehicles and writes the atlas. `REPACK=1 python studio/motor.py` reuses a complete cache. `SAMPLES` defaults to eight; use one for quick lighting tests.
 
 ## Layers
 
@@ -41,4 +41,4 @@ Open `hq-1.blend` or `car-1-1-0.blend` from the cache in Blender. Numbering foll
 - `streets.py`: streetside shops, planted courtyards, segmented palms, fountains, lamps, benches and doormen. Camera-invisible proxy volumes cast shadows and occlude light where the active headquarters will stand.
 - `harbor.py` and `waterfront.py`: the lighthouse, yacht club, moorings, crates, shipping containers, breakwater, street lighting and water surface. Cycles bakes soft shadows, indirect light and reflections, rather than approximating occlusion with a full-screen blur.
 - `neighborhood.py`: six town, park and industrial blocks; a four-step walk cycle in two views for each pedestrian; the patrol, ambulance, taxi and delivery atlas; and a breakaway hydrant. The game repeats the outer blocks along the coast and fades them into haze.
-- `motor.py`: a 6-column atlas (three size classes × two cameras). Rows 0–15 are the family cars, row 16 the wreck, row 17 the launches and row 18 the disabled launch. Each cell is 272 × 240 pixels. The browser mirrors these two views for the other two street directions and caches zoom-specific detail levels.
+- `motor.py`: a 6-column atlas (three size classes × two cameras). Rows 0–14 are the family cars, row 15 the wreck, row 16 the launches and row 17 the disabled launch. Each cell is 272 × 240 pixels. The browser mirrors these two views for the other two street directions and caches zoom-specific detail levels.

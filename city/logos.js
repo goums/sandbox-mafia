@@ -2,7 +2,7 @@ const marks = {
   boat: ['https://boat.dev/brand/logomark-ocean.svg', '#f5f5f5'],
   munito: ['https://munito.ai/favicon.ico', '#211629'],
   briq: ['https://briq.cloud/icon.svg', '#fff6e7'],
-  instabox: ['https://instabox.sh/assets/29b3abed529f59b9/favicon.svg', '#101010'],
+  instabox: ['https://instabox.sh/assets/90d7beaa3ce324ef/favicon.svg', '#101010'],
   luxor: ['https://luxor.ai/icon.svg', '#000000'],
   agents37: ['https://www.agent37.com/192.png', '#ffffff'],
   runcloud: ['https://run.cloud/run-cloud-logo.svg', '#041c31'],
@@ -12,9 +12,8 @@ const marks = {
   orble: ['https://orble.tech/logo.svg', '#fbfaf7'],
   depot: ['https://depot.dev/favicon-light/favicon.svg', '#ffffff'],
   styne: ['https://styne.ai/icon.svg?icon.0-3-tzxrlv6i6.svg', '#f8f6f3'],
-  avrea: ['https://avrea.com/favicon.svg', '#f5f4f7'],
-  archil: ['https://archil.com/icon.svg', '#1e1918'],
   groundbox: ['https://groundbox.dev/brand/mark.svg', '#23211f'],
+  archil: ['https://archil.com/icon.svg', '#1e1918'],
 }
 document.addEventListener(
   'error',

@@ -111,14 +111,14 @@ def motor(index, size=1, wreck=False, livery=None):
     base = livery or BRANDS[index]
     paint = metal(base, 0.25, 0.28)
     shade = metal(tint(base, "100f25", 0.53), 0.43, 0.28)
-    trim = BRASS if index in [1, 4, 7, 13, 14] else CHROME
-    open_top = index in [0, 4, 8, 9, 13]
+    trim = BRASS if index in [1, 4, 7, 14] else CHROME
+    open_top = index in [0, 4, 8, 9]
     truck = index in [2, 11, 14]
     long = size - 1
     rear = -11.25 - long * 1.65
     front = 11.7 + long * 1.45
     w = 34 + long * 3.1
-    high = [14, 15, 17, 16, 13, 17, 13, 14, 13, 12, 15, 16, 16, 13, 16, 16][index]
+    high = [14, 15, 17, 16, 13, 17, 13, 14, 13, 12, 15, 16, 16, 16, 16][index]
     if wreck:
         paint = metal("463b41", 0.3, 0.65)
         shade = "201d24"
@@ -140,7 +140,7 @@ def motor(index, size=1, wreck=False, livery=None):
         box(0, 8 * s, 3.2, w - 5, 2.8, 1.15, shade, 0.35, 0.63)
         box(0, 9.2 * s, 3.64, w - 6, 0.38, 0.49, trim, 0.14)
         for x in [rear, front]:
-            wheel(x, 8.1 * s, 3.9, s, trim, index in [0, 4, 8, 13], wreck)
+            wheel(x, 8.1 * s, 3.9, s, trim, index in [0, 4, 8], wreck)
             arch(x, 8 * s, 3.9, 4.38, s, shade if index in [1, 2, 4, 5, 12, 14] else paint)
         rod((rear - 3, 7.52 * s, 7.84), (front - 4, 7.52 * s, 7.84), 0.2, trim)
         for x in [rear + 3, -1]:
@@ -158,7 +158,7 @@ def motor(index, size=1, wreck=False, livery=None):
         paint,
         0.38,
     )
-    if index in [6, 8, 10, 13]:
+    if index in [6, 8, 10]:
         box(nose, 0, 5.7, 1.6, 12, 3.8, trim, 0.56, 1)
         box(nose + 0.52, 0, 6, 1.1, 11, 3, DARK, 0.27, 0.38)
         for i in range(3):
@@ -182,10 +182,10 @@ def motor(index, size=1, wreck=False, livery=None):
             box(s * (nose + 1.3), a * 4.9, 2.92, 1.6, 0.8, 2.3, trim, 0.28)
         box(s * (nose + 2), 0, 2.77, 0.19, 4.35, 1.46, "ecceb0", 0.06)
     rod((front - 5, 0, 11.65), (front + 4.8, 0, 11.65), 0.16, trim)
-    if index in [0, 3, 6, 8, 13, 15] and not wreck:
+    if index in [0, 3, 6, 8, 13] and not wreck:
         for s in [-1, 1]:
             box(front, s * 1.85, 11.54, 10.55, 1.48, 0.16, CREAM if index != 6 else shade, 0.07)
-    if index in [5, 7, 13, 14] and not wreck:
+    if index in [5, 7, 14] and not wreck:
         box(front, 0, 11.44, 5.22, 4.8, 1.2, shade, 0.42, 0.68)
         for i in [-1, 0, 1]:
             box(front + 2.61, i * 1.2, 11.68, 0.12, 0.5, 0.62, trim, 0.05)
@@ -222,22 +222,22 @@ def motor(index, size=1, wreck=False, livery=None):
         for s in [-1, 1]:
             tube([(-3, 7 * s, 9), (-4, 5 * s, 13), (-5, 0, 15.5)], 0.28, trim)
     else:
-        width = [16, 20, 14, 23, 18, 15, 16, 13, 19, 15, 20, 10, 21, 15, 20, 19][index] + long * 1.9
+        width = [16, 20, 14, 23, 18, 15, 16, 13, 19, 15, 20, 10, 21, 19, 20][index] + long * 1.9
         top = metal("faf1d2", 0.2) if index in [3, 12] else shade if index in [1, 7, 5] else paint
-        if index == 15:
+        if index == 13:
             top = metal("23211f", 0.3)
             box(-6, 0, high + 0.85, 8.7, 10, 3.3, top, 0.54, 0.86)
             for s in [-1, 1]:
                 box(-6 + 2.9 * s, 0, high + 1, 0.63, 10.2, 3.3, BRASS, 0.12)
                 box(-5, 7.66 * s, 5.8, 13, 0.29, 0.83, CREAM, 0.1)
                 cyl(front, 5.1 * s, 11.8, 0.72, 0.68, BRASS, 0.12)
-        roof(-3.65, width, high, top, trim, 3.2 if index in [6, 8, 13] else 2.25, open_top)
+        roof(-3.65, width, high, top, trim, 3.2 if index in [6, 8] else 2.25, open_top)
         if index == 3:
             for s in [-1, 1]:
                 box(-4, 7.6 * s, 5.5, 14, 0.42, 2.53, "984931", 0.08)
                 for x in [-10, -5, 0, 3]:
                     box(x, 7.89 * s, 5.5, 0.38, 0.36, 2.53, CREAM, 0.07)
-        if index in [0, 4, 8, 13]:
+        if index in [0, 4, 8]:
             for s in [-1, 1]:
                 loft(
                     [rect(rear, 0.0 + 6.5 * s, 7.5, 9, 1.3), rect(rear - 3, 6.5 * s, 12.4, 3, 0.72)],

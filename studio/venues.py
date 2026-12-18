@@ -47,9 +47,8 @@ NAMES = [
     "MOON",
     "DEPOT",
     "BISTRO",
-    "RACING",
-    "BANK",
     "RELAY",
+    "BANK",
 ]
 
 LETTERS = {
@@ -552,9 +551,9 @@ def venue(index):
         monument(index, wall, col, neon)
     if index in [7, 9, 12]:
         villa(index, wall, col, neon)
-    if index in [6, 8, 13]:
+    if index in [6, 8]:
         cabaret(index, wall, col, neon)
-    if index == 15:
+    if index == 13:
         relay(col, neon)
     realize()
     img = render("hq-" + str(index), 312, 312, 3, 73, bloom=0.53)

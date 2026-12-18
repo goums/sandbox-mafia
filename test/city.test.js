@@ -42,6 +42,24 @@ test('the city log reports arrivals, sleep, changes in size and a new leader onc
   assert.equal(activity(combine([]), combine([decode(demo(300).snapshot())])).length, 5)
 })
 
+test('provider failures and recovery stay quiet without reclassifying individual sandbox errors', () => {
+  const family = families.find((f) => f.id === 'runcloud')
+  const doc = demo(1).snapshot()
+  doc.units.p[0] = family.index
+  const healthy = combine([decode(doc)])
+  const failed = demo(0).snapshot()
+  failed.providers[family.index].status = 'error'
+  const offline = combine([decode(failed)])
+  assert.equal(offline.stats.get(family).status, 'offline')
+  assert.ok(offline.stats.get(family).temporarilyOffline)
+  assert.deepEqual(activity(healthy, offline), [])
+  assert.deepEqual(activity(offline, healthy), [])
+  assert.equal(healthy.stats.get(family).status, 'ok')
+  assert.equal(failed.providers[family.index].status, 'error')
+  doc.units.s[0] = 5
+  assert.equal(decode(doc).units[0].state, 'error')
+})
+
 test('a stop produces timed combat bulletins through the arrival of both responders', () => {
   const sample = demo(15)
   const log = []
