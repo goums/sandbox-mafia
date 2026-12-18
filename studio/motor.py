@@ -1,7 +1,7 @@
 import os
 import sys
-from math import cos, sin, pi, radians
-from PIL import Image
+from math import cos, pi, radians, sin
+
 from forge import (
     BRANDS,
     CACHE,
@@ -23,6 +23,7 @@ from forge import (
     tint,
     tube,
 )
+from PIL import Image
 
 CHROME = metal("d5d8e2", 0.84, 0.2)
 BRASS = metal("ffc05a", 0.65, 0.27)
@@ -283,11 +284,15 @@ def motor(index, size=1, wreck=False, livery=None):
         box(-4, 1, 12, 7, 8, 0.41, "24212a", 0.13, 1.3, 23)
 
 
-def launch(size, wreck):
+def launch(size, wreck, service=None):
     length = 21 + (size - 1) * 2
     teak = "8c4334" if not wreck else "342932"
     paint = metal("2048c8", 0.32, 0.23) if not wreck else "3a3542"
     white = metal("fff0cc", 0.19) if not wreck else "716356"
+    if service:
+        paint = metal("e42225" if service == "medic" else "082350", 0.24, 0.26)
+        white = metal("fffdf0", 0.11, 0.3)
+        teak = white
 
     def shape(z, w, r):
         return [
@@ -312,7 +317,30 @@ def launch(size, wreck):
     loft([shape(0, 6, 0.84), shape(2.3, 8.3, 0.93), shape(7.5, 9.4, 1)], paint, 0.42)
     loft([shape(6.7, 9.44, 1), shape(7.55, 9.48, 1.01)], white, 0.17)
     loft([shape(7.67, 9.14, 0.993), shape(7.99, 9.11, 0.99)], teak, 0.12)
-    if size == 0:
+    if service:
+        rescue = service == "medic"
+        blue = glow("006aff", 4)
+        box(-3, 0, 8, 26, 15, 6, white, 0.7, 2)
+        box(-3, 0, 14, 22, 14, 5, GLASS, 0.6, 2)
+        for side in [-1, 1]:
+            box(-3, side * 7, 14, 1.3, 1, 5, white, 0.18)
+            box(-3, side * 7.5, 10, 24, 0.5, 2, paint, 0.1)
+            if not rescue:
+                for j in range(5):
+                    box(-12 + j * 4.5, side * 7.9, 10 + j % 2, 2.2, 0.45, 1, white)
+        box(-3, 0, 19, 25, 16, 1.5, white, 0.36, 2)
+        if rescue:
+            box(-5, 0, 20.5, 11, 3.9, 0.35, "ee1019")
+            box(-5, 0, 20.5, 3.9, 11, 0.4, "ee1019")
+        else:
+            box(-6, 0, 20.5, 11, 12, 0.4, paint)
+            cyl(-6, 0, 21, 3.65, 0.44, BRASS, 0.1, 6)
+        box(5, 0, 20.5, 3.8, 14, 1.1, DARK, 0.21)
+        for side in [-1, 1]:
+            box(5, side * 4, 21.6, 3.3, 5.7, 2.3, RED if rescue or side < 0 else blue, 0.5)
+        rod((-14, 0, 20), (-14, 0, 28), 0.42, CHROME)
+        cyl(-14, 0, 28, 0.87, 1.2, HEAD)
+    elif size == 0:
         for x in [-11, -3]:
             box(x, 0, 8, 5.6, 13.4, 1.7, white, 0.63, 1)
             box(x - 2, 0, 9, 1.7, 13, 2.2, paint, 0.6, 0.8)
@@ -341,6 +369,20 @@ def launch(size, wreck):
         )
     if wreck:
         box(-2, 1, 17.2, 9, 8, 1, "291e2a", 0.26, 1, 23)
+
+
+def bake_rescue():
+    atlas = Image.new("RGBA", (544, 480))
+    for row, service in enumerate(["police", "medic"]):
+        reset()
+        moon(0.7)
+        launch(2, False, service)
+        box(0, 0, -1, 90, 90, 0.94, "353854", hidden=True)
+        realize()
+        for back in (False, True):
+            tile = render(f"{service}-boat-{int(back)}", 68, 60, 4, 10, back, 0.24)
+            atlas.paste(tile, (272 * int(back), row * 240))
+    pack(atlas, "rescue", 94)
 
 
 def bake_car(index, size=1):
@@ -373,7 +415,9 @@ def bake_fleet():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:]:
+    if sys.argv[1:] == ["rescue"]:
+        bake_rescue()
+    elif sys.argv[1:]:
         for n in sys.argv[1:]:
             bake_car(int(n))
     else:

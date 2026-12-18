@@ -2,7 +2,7 @@ import { clamp } from './action.js'
 import { assets } from './assets.js'
 import { cream, gold, ink, mix, paper } from './ink.js'
 import { vehicle } from './vehicles.js'
-import { serviceCar, walker } from './locals.js'
+import { rescueBoat, serviceCar, walker } from './locals.js'
 
 const tau = Math.PI * 2
 const fract = (x) => x - Math.floor(x)
@@ -319,7 +319,8 @@ export function drawFight(p, e) {
     c.save()
     c.globalAlpha *= clamp(((e.key ? 5.6 : 4.9) - a) * 6)
     rim(p, e, '#ffb550', e.size)
-    ride(p, e.f, e, e.size * (1 - 0.22 * clamp((a - 5.16) * 4)), a >= 5.16 && e.key)
+    if (!e.launchKey || e.f.id !== 'boat')
+      ride(p, e.f, e, e.size * (1 - 0.22 * clamp((a - 5.16) * 4)), a >= 5.16 && e.key)
     damage(p, e, a)
     c.restore()
   }
@@ -327,7 +328,7 @@ export function drawFight(p, e) {
     c.save()
     c.globalAlpha *= clamp((e.key ? 6.88 : 5.53) - a)
     if (a < 4.36) rim(p, e.foe, '#ff7357', 1.09)
-    ride(p, e.g, e.foe, 1.13)
+    if (!e.launchKey || e.g.id !== 'boat') ride(p, e.g, e.foe, 1.13)
     c.restore()
   }
   if (a > 0.27 && a < 3.4) {
@@ -341,6 +342,7 @@ export function drawFight(p, e) {
   }
   if (a >= 4.12) {
     serviceCar(p, 0, e.police, a, 1.07, true)
+    if (e.shore) rescueBoat(p, 0, e.policeBoat, a, a < 6.1)
     if (e.chasePolice && a > 4.86 && a < 7.01 && e.g.id !== 'boat') {
       c.save()
       c.globalAlpha *= clamp((a - 4.86) * 3) * clamp(7.01 - a)
@@ -349,6 +351,7 @@ export function drawFight(p, e) {
     }
     if (e.key && a >= 5.62) {
       serviceCar(p, 1, e.ambulance, a, 1.14, true)
+      if (e.shore) rescueBoat(p, 1, e.medicBoat, a, a < 7.46)
       if (a > 7.44) walker(p, 1, e.ambulance.x + 18, e.ambulance.y + 6, 0, 0, 1.1)
     }
   }

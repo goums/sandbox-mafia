@@ -11,6 +11,7 @@ uv venv --python 3.11 /tmp/vibe-env
 source /tmp/vibe-env/bin/activate
 uv pip install bpy==4.5.4 numpy==1.26.4 Pillow==13.0.0 numba==0.61.2
 python studio/motor.py
+SAMPLES=12 python studio/motor.py rescue
 python studio/venues.py
 python studio/streets.py
 python studio/harbor.py
@@ -41,4 +42,4 @@ Open `hq-1.blend` or `car-1-1-0.blend` from the cache in Blender. Numbering foll
 - `streets.py`: streetside shops, planted courtyards, segmented palms, fountains, lamps, benches and doormen. Camera-invisible proxy volumes cast shadows and occlude light where the active headquarters will stand.
 - `harbor.py` and `waterfront.py`: the lighthouse, yacht club, moorings, crates, shipping containers, breakwater, street lighting and water surface. Cycles bakes soft shadows, indirect light and reflections, rather than approximating occlusion with a full-screen blur.
 - `neighborhood.py`: six town, park and industrial blocks; a four-step walk cycle in two views for each pedestrian; the patrol, ambulance, taxi and delivery atlas; and a breakaway hydrant. The game repeats the outer blocks along the coast and fades them into haze.
-- `motor.py`: a 6-column atlas (three size classes × two cameras). Rows 0–14 are the family cars, row 15 the wreck, row 16 the launches and row 17 the disabled launch. Each cell is 272 × 240 pixels. The browser mirrors these two views for the other two street directions and caches zoom-specific detail levels.
+- `motor.py`: a 6-column atlas (three size classes × two cameras). Rows 0–14 are the family cars, row 15 the wreck, row 16 the launches and row 17 the disabled launch. Each cell is 272 × 240 pixels. The browser mirrors these two views for the other two street directions and caches zoom-specific detail levels. The `rescue` command bakes the police and medical launches in a separate two-row atlas.

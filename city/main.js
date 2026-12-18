@@ -55,9 +55,24 @@ $('#dismiss').onclick = () => {
     localStorage.setItem(dismissed, '1')
   } catch {}
 }
+const speaker = $('#sound')
+const muteKey = 'sandbox-mafia:muted'
 let muted = false
-addEventListener('pointerdown', () => unlock(view.spatial))
-addEventListener('keydown', () => unlock(view.spatial))
+try {
+  muted = localStorage.getItem(muteKey) === '1'
+} catch {}
+function updateSound() {
+  setMuted(muted)
+  speaker.innerHTML = icon(muted ? 'mute' : 'sound')
+  speaker.ariaLabel = speaker.title = muted ? 'Enable sound' : 'Mute'
+}
+updateSound()
+function startSound(e) {
+  if (!speaker.contains(e.target)) unlock(view.spatial)
+}
+addEventListener('pointerdown', startSound)
+addEventListener('pointerup', startSound)
+addEventListener('keydown', startSound)
 function speak(f) {
   if (muted || !window.speechSynthesis) return
   speechSynthesis.cancel()
@@ -69,13 +84,14 @@ function speak(f) {
   if (voices.length) voice.voice = voices[f.index % voices.length]
   speechSynthesis.speak(voice)
 }
-$('#sound').onclick = () => {
+speaker.onclick = () => {
   muted = !muted
-  setMuted(muted)
-  if (!muted) unlock(view.spatial)
-  $('#sound').innerHTML = icon(muted ? 'mute' : 'sound')
-  $('#sound').ariaLabel = $('#sound').title = muted ? 'Enable sound' : 'Mute'
+  updateSound()
   if (muted) window.speechSynthesis?.cancel()
+  else unlock(view.spatial)
+  try {
+    localStorage.setItem(muteKey, muted ? '1' : '0')
+  } catch {}
 }
 
 let t = 0,

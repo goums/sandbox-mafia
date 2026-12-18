@@ -83,7 +83,7 @@ export function vehicle(p, u, x, y, dir, size, state, cheap = false, boat = u.fa
   c.translate(x, y)
   c.scale(size * flip, size)
   const sign = back ? -1 : 1
-  if (active && boat) {
+  if (active && boat && !u.moored) {
     for (const i of [-1, 1]) {
       p.line('#a5e6df88', 1.8, xy(-18 * sign, 7 * i), xy(-35 * sign, 11 * i), xy(-49 * sign, 14 * i))
       p.line('#a5e6df55', 1, xy(-23 * sign, 4 * i), xy(-46 * sign, 9 * i))

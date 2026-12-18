@@ -6,13 +6,14 @@ An isometric, read-only view of anonymous cloud sandbox activity. Fifteen famili
 
 ## Play
 
-- Drag or use the arrow keys to pan. Scroll, pinch, or use `+` / `-` to zoom. The closest view still fits a block and its streets. Click a crest or quarter on the minimap to fly to that HQ, the title to return downtown, or the overview button for the whole city.
+- Drag or use the arrow keys to pan. Scroll, pinch, or use `+` / `-` to zoom. The closest view still fits a block and its streets. Click a crest or quarter on the minimap to fly to that HQ. Click the title or recenter button, or press Space, to return to the opening view. For the whole city, choose **City overview** in the field guide.
 - Select a ride for its rap sheet and a spoken line. Voices depend on the OS and browser; the quote also appears as text. A family sign opens its roster, including vehicles behind buildings. **Biggest family** starts closed on every screen. Use the trophy button to rank families by running units or their combined vCPU. `Esc` closes a panel. On narrow screens, tap the map to dismiss the ranking. Overview and zoom stay beside the minimap at bottom left.
 - Counting only running units, a quarter goes from a quiet storefront (0) to a lit clubhouse (1–2), full HQ (3–6) or empire (7+). The construction sweep reveals the next stage. Parked cars on private lots are scenery, not units.
 - A chevron means **on the job**; a down arrow means **arriving**; Z means **lying low**; an up arrow means **leaving**; ! means **busted**. A stop seen during play triggers a rival hit. A crossed-out wreck stays until the producer drops that recent stop. Old wrecks don’t replay their deaths on page load. Skirmishes are theatrical and don't change sandbox state. Click a street alert to watch.
 - The side feed shows up to five recent events, newest first. Click one to visit a family, find a ride or follow the action. Police respond to skirmishes and ambulances to hits. Only the feed determines a sandbox’s status.
+- Boat runs alongside the seawall and into the slips at Pier 9. A newly stopped launch leaves a wreck at the quay, where police and rescue boats meet the road crews. The unmarked emergency boats are scenery, not extra units.
 - When both live reports arrive and no sandboxes are running, Vibe City has a quiet night. Parked cars, street traffic and pedestrians remain. A missing or stale feed is shown separately.
-- Click or tap to start the original Web Audio score. Synthesized effects vary between plays, with different family gun tones, ricochets, engine profiles and police radio chatter. The speaker button mutes speech, ambient sound and events together.
+- Click, tap or press a key to start the promo’s original 32-beat jazz loop. Web Audio synthesizes it on demand without downloading a recording. Synthesized effects vary between plays, with different family gun tones, ricochets, engine profiles and police radio chatter. The speaker button mutes music, speech, ambient sound and events together and remembers your choice on this device.
 
 ## Run locally
 

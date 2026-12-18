@@ -49,6 +49,21 @@ export function serviceCar(p, role, pos, t, size, active = false) {
   }
   c.restore()
 }
+export function rescueBoat(p, role, pos, t, moving) {
+  const c = p.c
+  const light = role || Math.sin(t * 18) > 0 ? '#ff362e' : '#249bff'
+  c.save()
+  c.translate(pos.x, pos.y)
+  c.scale(pos.dir === 3 ? -1.2 : 1.2, 1.2)
+  p.glow(0, 4, 45, light, 0.55, 0.46)
+  if (moving) {
+    for (const side of [-1, 1]) p.line('#d1faff99', 2, xy(18, side * 8), xy(42, side * 14), xy(68, side * 17))
+  }
+  c.drawImage(assets.rescue, 272, role * 240, 272, 240, -34, -40, 68, 60)
+  p.glow(-5, -24, 20, light, 0.9)
+  p.disc(-5, -24, 2, '#ffffeb')
+  c.restore()
+}
 export function walker(p, role, x, y, dir, step, size = 1, crop = false) {
   const frame = (step & 3) * 2 + Number(dir >= 2)
   const c = p.c

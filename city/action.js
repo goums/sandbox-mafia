@@ -2,28 +2,61 @@ import { families, neighbors, slope } from './families.js'
 import { xy } from './ink.js'
 
 export const clamp = (x, l = 0, h = 1) => Math.max(l, Math.min(h, x))
+const harbor = [
+  [158, 226],
+  [438, 226],
+  [438, 283],
+  [218, 283],
+  [218, 537],
+  [-115, 537],
+  [-115, 492],
+  [-54, 492],
+  [-54, 404],
+  [-54, 404, 65],
+  [-54, 492],
+  [158, 492],
+  [158, 226],
+]
+function channel(points) {
+  let length = 0
+  const legs = []
+  for (let i = 1; i < points.length; i++) {
+    const [u, v] = points[i - 1]
+    const dx = points[i][0] - u,
+      dy = points[i][1] - v
+    const distance = points[i][2] ?? Math.hypot(dx, dy)
+    if (!distance) continue
+    const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3
+    legs.push({ u, v, dx, dy, dir, distance, start: length })
+    length += distance
+  }
+  return (progress) => {
+    const d = progress * length
+    const leg = legs.find((s) => d <= s.start + s.distance) ?? legs.at(-1)
+    const k = clamp((d - leg.start) / leg.distance)
+    const pos = coast(leg.u + k * leg.dx, leg.v + k * leg.dy, leg.dir, true)
+    pos.moored = !leg.dx && !leg.dy
+    return pos
+  }
+}
+const sail = channel(harbor)
+const moorings = [32, 67, -125, 130]
 export function point(f, phase, parked = false) {
-  const boat = f.id === 'boat'
+  const turn = ((phase % 1) + 1) % 1
+  if (f.id === 'boat') return sail(turn)
   const r = parked ? 136 : 154
-  const path = boat
-    ? [
-        [-101, 157],
-        [154, 157],
-        [154, 310],
-        [-101, 310],
-      ]
-    : [
-        [-r, -r],
-        [r, -r],
-        [r, r],
-        [-r, r],
-      ]
-  const t = (((phase % 1) + 1) % 1) * 4,
+  const path = [
+    [-r, -r],
+    [r, -r],
+    [r, r],
+    [-r, r],
+  ]
+  const t = turn * 4,
     k = Math.floor(t),
     [a, b] = path[k],
     [x, y] = path[(k + 1) % 4]
   const [u, v] = xy(a + (x - a) * (t - k), b + (y - b) * (t - k))
-  return { x: f.x + u, y: f.y + v + (boat ? 12 : 0), dir: k }
+  return { x: f.x + u, y: f.y + v, dir: k }
 }
 export function unitSize(u) {
   return clamp(0.75 + Math.log2(1 + u.cpu + u.ram / 3) * 0.125, 0.83, 1.56)
@@ -82,12 +115,21 @@ export class Streets {
       queue.sort((a, b) => a.id.localeCompare(b.id))
       queue.forEach((car, i) => {
         car.slot = (i + 0.33) / queue.length
+        if (car.family.id === 'boat' && car.parked && !car.berth) {
+          const rows = Math.ceil(queue.length / moorings.length)
+          const y = rows === 1 ? 418 : 397 + (55 * Math.floor(i / moorings.length)) / (rows - 1)
+          car.dock = coast(moorings[i % moorings.length], y, 3, true)
+        }
         car.size *= clamp(Math.sqrt((car.family.id === 'boat' ? 10 : 15) / queue.length), 0.36, 1)
         if (car.stoppedBucket) car.size *= 0.8
         this.locate(car, t)
       })
     }
     this.cars = next
+    const active = (e) =>
+      e.key ? next.get(e.key)?.stoppedBucket : !e.launchKey || next.get(e.launchKey)?.state === 'running'
+    this.fights = this.fights.filter(active)
+    this.aftermath = this.aftermath.filter(active)
     this.processStops(t)
   }
   processStops(t) {
@@ -97,32 +139,26 @@ export class Streets {
       if (!car?.stoppedBucket) continue
       const f = old.family
       const [g] = neighbors(f)
-        .filter((n) => n.id !== 'boat' || (f.id === 'munito' && old.dir === 2))
+        .filter((n) => n.id !== 'boat' || (f.id === 'munito' && old.dir === 2 && this.launch()))
         .sort((a, b) => Math.hypot(old.x - a.x, old.y - a.y) - Math.hypot(old.x - b.x, old.y - b.y))
       this.start(f, g, t, car, old)
     }
   }
   locate(car, t) {
-    if (car.berth) {
-      Object.assign(car, car.berth)
+    if (car.berth || car.dock) {
+      Object.assign(car, car.berth ?? car.dock)
       return
     }
     const f = car.family
     let phase = car.slot + f.index * 0.081 + t * 0.026
-    if (car.parked) {
-      phase = car.curb ?? car.slot + 0.18
-      if (f.id === 'boat') {
-        const slot = car.curb ?? car.slot
-        Object.assign(car, {
-          x: f.x - 101 + (slot % 1) * 160,
-          y: f.y + 82 + (slot % 1) * 160 * slope,
-          dir: 1,
-        })
-        return
-      }
-    }
+    if (car.parked) phase = car.curb ?? car.slot + 0.18
     car.phase = phase
     Object.assign(car, point(f, phase, car.parked))
+  }
+  launch() {
+    for (const car of this.cars.values()) {
+      if (car.family.id === 'boat' && car.state === 'running' && car.x > -125) return car
+    }
   }
   start(f, g, t, car, old) {
     if (this.fights.length >= 2) return
@@ -158,19 +194,36 @@ export class Streets {
       stage: -1,
       age: -1,
     }
-    if (shore) quay(event, 0)
-    if (car) {
-      if (shore) car.berth = quayStop(event)
-      else car.curb = finish
+    if (shore) {
+      if (car && f.id === 'boat') {
+        const occupied = new Set()
+        for (const other of this.cars.values()) {
+          if (other !== car && other.family === f && other.berth) occupied.add(other.berth.x)
+        }
+        let berth = 280
+        for (let slot = 1; occupied.has(berth - 227); slot++) {
+          berth = slot === 1 ? 215 : 280 + 65 * (slot - 1)
+        }
+        event.quay = berth
+        event.approach = approach(pos, berth)
+        car.berth = coast(berth, 227, 0, true)
+      } else {
+        event.launchKey = this.launch()?.key
+        if (car) car.berth = coast(277, 159, 2)
+      }
+      quay(event, 0, this.cars.get(event.launchKey))
     }
+    if (car && !shore) car.curb = finish
     this.fights.push(event)
     this.next = Math.max(this.next, t + 14)
     this.announce(event)
     return event
   }
   clash(t, f) {
+    const launch = this.launch()
     const options = (f ? [f] : families).flatMap((a) =>
       neighbors(a)
+        .filter((b) => f || launch || (a.id !== 'boat' && b.id !== 'boat'))
         .filter((b) => b.id !== 'boat' || (!f && a.id === 'munito'))
         .map((b) => [a, b]),
     )
@@ -198,7 +251,7 @@ export class Streets {
         prev = e.age
       e.age = a
       const before = e.dir
-      if (e.shore) quay(e, a)
+      if (e.shore) quay(e, a, this.cars.get(e.launchKey))
       else pursuit(e, a)
       const car = this.cars.get(e.key)
       if (car) {
@@ -217,7 +270,7 @@ export class Streets {
       if (crossed(0)) this.sfx('rev', e.foe)
       if (crossed(0.52)) this.report(e, 'gun', 'Shots fired')
       if (crossed(1.8)) this.sfx('rev', e)
-      if (crossed(3.04) && e.key) this.sfx('tyre', e)
+      if (crossed(3.04) && e.key && e.f.id !== 'boat') this.sfx('tyre', e)
       if (crossed(3.47) && e.f.id !== 'boat') this.sfx('skid', e)
       if (crossed(4.06) && e.key) {
         this.sfx('crash', e)
@@ -289,33 +342,31 @@ function coast(u, v, dir, water = false) {
   const [x, y] = xy(u, v, water ? -12 : 0)
   return { x, y, dir }
 }
-function quayStop(e) {
-  return e.f.id === 'boat' ? coast(242, 241, 0, true) : coast(277, 159, 2)
+function approach(pos, berth) {
+  const sum = (pos.y - 12) / slope
+  const u = (sum + pos.x) / 2,
+    v = (sum - pos.x) / 2
+  const path = [[u, v]]
+  if (u < 150) path.push([u, Math.max(v, 492)], [158, Math.max(v, 492)])
+  if (v > 300) path.push([158, 285])
+  path.push([berth, 227])
+  return channel(path)
 }
-function quay(e, a) {
+function quay(e, a, sailing) {
   const run = 1 - (1 - clamp(a / 3.96)) ** 2
   const exit = clamp((a - 4.1) / 2.75)
-  const launch = coast(
-    153 + 89 * run + (e.f.id === 'boat' && e.key ? 0 : exit * 200),
-    349 - 108 * run,
-    run < 0.65 ? 3 : 0,
-    true,
-  )
-  const sedan = coast(439 - 162 * run - (e.g.id === 'boat' && e.key ? 0 : exit * 345), 159, 2)
+  const berth = e.quay ?? 277
+  const launch = e.approach ? e.approach(run) : (sailing ?? coast(158 + 119 * run, 242, 0, true))
+  const sedan = coast(berth + 162 * (1 - run) - (e.g.id === 'boat' && e.key ? 0 : exit * 345), 159, 2)
   const victim = e.f.id === 'boat'
-  if (e.old && victim && a < 1.6) {
-    const start = e.old
-    const corner = coast(151, 495, 3, true)
-    const k = clamp(a / 0.78)
-    const l = clamp((a - 0.78) / 0.82)
-    launch.x = start.x * (1 - k) + corner.x * (k - l) + launch.x * l
-    launch.y = start.y * (1 - k) + corner.y * (k - l) + launch.y * l
-    if (k < 1) launch.dir = 0
-  }
   assignTarget(e, victim ? launch : sedan)
   e.foe = victim ? sedan : launch
   e.hydrant = coast(259, 143, 2)
-  e.police = coast(318 + 321 * (1 - clamp((a - 4.15) / 1.98)) ** 2, 159, 2)
-  e.ambulance = coast(194 - 281 * (1 - clamp((a - 5.73) / 1.76)) ** 2, 159, 0)
+  const backup = (1 - clamp((a - 4.15) / 1.98)) ** 2
+  const medic = (1 - clamp((a - 5.73) / 1.76)) ** 2
+  e.police = coast(berth + 41 + 321 * backup, 159, 2)
+  e.ambulance = coast(berth - 83 - 281 * medic, 159, 0)
+  e.policeBoat = coast(berth + 82 + 272 * backup, 252, 2, true)
+  e.medicBoat = coast(berth - 14, 298 + 238 * medic, 3, true)
   e.patrol = coast(372 - exit * 345, 159, 2)
 }

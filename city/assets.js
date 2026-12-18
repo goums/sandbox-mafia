@@ -8,6 +8,7 @@ export async function loadArt(
     'waterfront',
     'people',
     'civic',
+    'rescue',
     'hydrant',
     'fireball',
     'stores-0',

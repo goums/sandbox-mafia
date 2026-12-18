@@ -52,8 +52,9 @@ const coord = (x, y) => [(x - w / 2) / cam.z + cam.x, (y - h / 2) / cam.z + cam.
 const fitZoom = () => Math.min(w / 3040, h / 1790)
 const zoom = (z) => clamp(z, fitZoom() * 0.93, Math.min(1.58, w / 662, h / 450))
 export const home = (instant = false) => {
-  const z = clamp(Math.min((w - 156) / 1360, h / 830), 0.55, 1.45)
-  move(0, -38, z)
+  const narrow = w < 700 && h > w
+  const widthZoom = narrow ? Math.min(w / 970, (w - 114) / 680) : w / 1740
+  move(narrow ? -340 : -254, -162, Math.min(widthZoom, h / 1025))
   if (instant) {
     Object.assign(cam, goal)
     goal = null
@@ -94,9 +95,9 @@ function focus(x, y, z, panel = true) {
 export function locate(f, panel = true) {
   const dock = f.id === 'boat'
   focus(
-    f.x - (dock ? 76 : 0),
-    f.y + (dock ? 17 : -30),
-    Math.min((w - (panel ? sidebar() : 0)) / (dock ? 740 : 660), h / (dock ? 560 : 465)),
+    f.x + (dock ? 120 : 0),
+    f.y + (dock ? 63 : -30),
+    Math.min((w - (panel ? sidebar() : 0)) / (dock ? 960 : 660), h / (dock ? 560 : 465)),
     panel,
   )
 }
@@ -128,6 +129,7 @@ export function visible(point, margin) {
   return x > 100 && x < w - 100 && y > 135 && y < h - 100
 }
 export function spatial(pos) {
+  if (!w || !h) return [0, 1]
   const [x, y] = screen(pos.x, pos.y)
   const dx = (x / w) * 2 - 1,
     dy = (y / h) * 2 - 1
@@ -184,7 +186,7 @@ function paint(world, t) {
     c.fillRect(-9000, -6000, 18000, 12000)
   }
   c.drawImage(terrain, -2900, -1930, 5800, 3420)
-  tags.className = cam.z < 0.39 ? 'wide tiny' : cam.z < 0.76 ? 'wide' : ''
+  tags.className = cam.z < 0.36 ? 'wide tiny' : cam.z < 0.76 ? 'wide' : ''
   for (const layer of layers) layer.length = 0
   for (const f of ordered) {
     const [x, y] = screen(f.x, f.y),
@@ -315,8 +317,11 @@ export function render(world, streets, t, dt, selected) {
       const closeBy = events.find(
         (e) =>
           e.key !== key &&
+          e.launchKey !== key &&
           (Math.hypot(x - e.x, y - e.y) < 88 ||
             (e.age < 5 && Math.hypot(x - e.foe.x, y - e.foe.y) < 65) ||
+            (e.shore && e.age > 4 && Math.hypot(x - e.policeBoat.x, y - e.policeBoat.y) < 48) ||
+            (e.shore && e.key && e.age > 5.6 && Math.hypot(x - e.medicBoat.x, y - e.medicBoat.y) < 48) ||
             (e.age > 4 && Math.hypot(x - e.police.x, y - e.police.y) < 52) ||
             (e.key && e.age > 5.6 && Math.hypot(x - e.ambulance.x, y - e.ambulance.y) < 48)),
       )
@@ -496,11 +501,7 @@ export async function setup(streets, openUnit, openFamily, close) {
   get('radar').onclick = close
   get('plus').onclick = () => zoomAt((goal?.z || cam.z) * 1.18)
   get('minus').onclick = () => zoomAt((goal?.z || cam.z) / 1.18)
-  get('fit').onclick = () => {
-    close()
-    fit()
-  }
-  get('brand').onclick = () => {
+  get('fit').onclick = get('brand').onclick = () => {
     close()
     home()
   }

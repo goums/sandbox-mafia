@@ -54,7 +54,7 @@ function voice(out, time, length, freq, end, volume, type = 'sine', attack = 0.0
 function music() {
   if (!audio || muted || audio.state !== 'running' || document.hidden) return
   const t = audio.currentTime
-  if (next < t - 0.1) next = t + 0.02
+  if (next < t) next = t + 0.02
   while (next < t + 0.19) {
     const i = beat % 4
     const chord = notes[(beat >> 2) % 8]
@@ -79,8 +79,8 @@ function music() {
         voice(out, next + 0.06, 1.55, hz(n) * k * 0.97, hz(n) * k * 1.031, amp, 'sine', 0.14)
       }
     }
-    next += 0.58
-    beat++
+    next += 0.435
+    beat = (beat + 1) % (notes.length * 4)
   }
 }
 export function unlock(spatial) {
@@ -111,10 +111,11 @@ export function unlock(spatial) {
       traffic.connect(filter).connect(bus(null, level))
       traffic.start()
     }
+    music()
     setInterval(music, 85)
     document.addEventListener('visibilitychange', mix)
   }
-  if (audio.state === 'suspended') audio.resume()
+  if (audio.state !== 'running') audio.resume()
 }
 function mix() {
   if (audio) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.78, audio.currentTime, 0.013)
