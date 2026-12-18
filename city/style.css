@@ -141,20 +141,11 @@ header > * {
   width: 133px;
   filter: drop-shadow(1.5px 2px #804037);
 }
-#source,
 nav,
 #camera {
   display: flex;
   gap: 9px;
 }
-#source {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 5px;
-  gap: 0;
-}
-#source button,
 nav button,
 #radar > span,
 aside .kicker,
@@ -164,36 +155,50 @@ aside .action {
   font-weight: 850;
   letter-spacing: 1.6px;
 }
-#source button {
-  width: 92px;
-  height: 34px;
-  border-radius: 3px;
-  color: #c1c5d2;
+#offer {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 4px 5px 4px 16px;
+  margin: 0 10px;
+  border-color: #cf9b54;
+  background: linear-gradient(115deg, #302636, #171e2f 80%);
 }
-#source button svg {
-  color: inherit;
-  width: 17px;
+#offer a {
+  color: var(--paper);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 5px 10px 5px 0;
+  line-height: 1.35;
 }
-#source [aria-pressed='true'] {
-  background: var(--gold);
-  color: #101726;
-  box-shadow: inset 0 0 0 1px #ffe1a0;
+#offer strong {
+  color: var(--gold);
+  font: bold 16px Georgia;
 }
-.dot {
-  width: 8px;
-  height: 8px;
-  background: #6bd997;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #154333;
+#offer small {
+  font-size: 12px;
+  color: #ffcf89;
 }
-#live[aria-pressed='false'] .dot {
-  background: #9296a0;
-  box-shadow: none;
+#offer a:hover b,
+#offer a:focus-visible b {
+  text-decoration: underline;
 }
-#live[data-status='offline'] .dot,
-#live[data-status='partial'] .dot {
-  background: #e75843;
+#dismiss {
+  font-size: 19px;
+  width: 32px;
+  min-height: 32px;
+  border-left: 1px solid #c99d564a;
+  color: #f1cd9a;
 }
+#github {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+}
+#github:hover {
+  background: #374155;
+}
+#github,
 nav button,
 #camera button {
   height: 46px;
@@ -469,10 +474,22 @@ nav #rank {
   padding: 14px 20px;
   font-size: 13px;
 }
-@media (min-width: 851px) {
-  body:has(aside:not([hidden])) #camera {
-    right: calc(var(--pad) + 360px);
-  }
+#note i {
+  display: none;
+}
+#note[data-status='quiet'] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font: italic 17px Georgia;
+  color: var(--paper);
+  white-space: nowrap;
+}
+#note[data-status='quiet'] i {
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--gold);
 }
 @media (min-width: 1200px) {
   aside .row {
@@ -493,7 +510,7 @@ footer {
 }
 aside {
   top: 84px;
-  right: var(--pad);
+  right: calc(var(--pad) + 58px);
   width: min(345px, calc(100vw - 32px));
   max-height: calc(100% - 111px);
   padding: 6px;
@@ -536,10 +553,6 @@ section p {
   width: 100%;
   border: 1px solid #a38251;
   border-radius: 3px;
-}
-.action.danger {
-  color: #ff947a;
-  border-color: #b4655a;
 }
 .switch {
   display: flex;
@@ -654,6 +667,25 @@ blockquote {
 .legend span {
   color: #aeb5c3;
 }
+@media (max-width: 1130px) {
+  #offer a {
+    display: grid;
+    text-align: center;
+  }
+  #offer strong {
+    font-size: 14px;
+  }
+  #offer {
+    padding-left: 12px;
+  }
+  #rank span {
+    display: none;
+  }
+  nav #rank {
+    width: 46px;
+    padding: 0;
+  }
+}
 @media (max-width: 850px) {
   :root {
     --pad: 12px;
@@ -668,13 +700,6 @@ blockquote {
   }
   #brand img:last-child {
     width: 95px;
-  }
-  #rank span {
-    display: none;
-  }
-  nav #rank {
-    width: 46px;
-    padding: 0;
   }
   #radar {
     padding: 8px;
@@ -696,35 +721,51 @@ blockquote {
     font-size: 12px;
   }
 }
+@media (max-width: 740px) {
+  body:has(#offer:not([hidden])) {
+    --offer-height: 53px;
+  }
+  header {
+    top: calc(var(--pad) + var(--offer-height, 0px));
+  }
+  #offer {
+    position: fixed;
+    margin: 0;
+    inset: 0 0 auto;
+    height: var(--offer-height);
+    justify-content: center;
+    border-radius: 0;
+    border-width: 0 0 1px;
+    padding: 0 38px 0 8px;
+  }
+  #offer a {
+    font-size: clamp(11px, 3.3vw, 13px);
+    padding: 0;
+  }
+  #offer small {
+    font-size: 11px;
+  }
+  #dismiss {
+    position: absolute;
+    right: 4px;
+  }
+  #dispatch {
+    top: calc(84px + var(--offer-height, 0px));
+  }
+  aside {
+    top: calc(84px + var(--offer-height, 0px));
+    max-height: calc(100% - 106px - var(--offer-height, 0px));
+  }
+}
 @media (max-width: 620px) {
   header {
     align-items: center;
-  }
-  #brand img:last-child {
-    display: none;
-  }
-  #brand,
-  #brand:hover {
-    border: 0;
-    box-shadow: none;
-    padding: 0 0 0 8px;
-    background: none;
-  }
-  #source {
-    position: static;
-    transform: none;
-    padding: 4px;
-  }
-  #source button {
-    width: 66px;
-    font-size: 10px;
-    letter-spacing: 0.6px;
-    gap: 5px;
   }
   nav {
     gap: 4px;
   }
   nav button,
+  #github,
   nav #rank {
     width: 35px;
     height: 42px;
@@ -745,7 +786,7 @@ blockquote {
   }
   #dispatch {
     gap: 4px;
-    top: 78px;
+    top: calc(78px + var(--offer-height, 0px));
   }
   .bulletin {
     width: 191px;
@@ -782,9 +823,20 @@ blockquote {
   aside {
     top: auto;
     bottom: 16px;
-    left: 50%;
-    translate: -50%;
-    max-height: 57%;
+    width: min(345px, calc(100vw - 2 * var(--pad) - 58px));
+    max-height: min(53%, calc(100% - 106px - var(--offer-height, 0px)));
+  }
+  body:has(aside:not([hidden])) :is(#radar, #note) {
+    visibility: hidden;
+  }
+  section {
+    padding: 12px;
+  }
+  .mug h2 {
+    font-size: 23px;
+  }
+  #note[data-status='quiet'] {
+    font-size: 15px;
   }
   #labels .tag {
     font-size: 12px;
@@ -793,6 +845,21 @@ blockquote {
   #labels .mark {
     width: 18px;
     height: 18px;
+  }
+}
+@media (max-width: 365px) {
+  #brand img:last-child {
+    display: none;
+  }
+  #brand,
+  #brand:hover {
+    border: 0;
+    box-shadow: none;
+    background: none;
+    padding: 0 0 0 8px;
+  }
+  section {
+    padding: 8px;
   }
 }
 @media (max-height: 640px) {

@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Streets, point } from '../city/action.js'
 import { byId, slope } from '../city/families.js'
-import { demo, decode, combine } from '../city/feed.js'
+import { decode, combine } from '../city/feed.js'
+import { demo } from '../fixtures/demo.js'
 
 const munito = byId.get('munito')
 const boat = byId.get('boat')

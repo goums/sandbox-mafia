@@ -7,7 +7,7 @@ The game requests marks directly from the providers or their website’s own ass
 | Boat | `#263FA9` | [Ocean logomark](https://boat.dev/brand/logomark-ocean.svg) | [Boat](https://boat.dev/) |
 | Munito | `#702CF6` | [Pixel cube](https://munito.ai/favicon.ico) | [Brand guide](https://docs.munito.ai/brand) |
 | briq | `#F06A3C` | [Icon](https://briq.cloud/icon.svg) | [briq](https://briq.cloud/) |
-| InstaBox | `#3ECF8E` | [Favicon](https://instabox.sh/assets/4e88fac4b4aef253/favicon.svg) | [Product indicators](https://instabox.sh/) |
+| InstaBox | `#3ECF8E` | [Favicon](https://instabox.sh/assets/29b3abed529f59b9/favicon.svg) | [Product indicators](https://instabox.sh/) |
 | Luxor | `#FFC547` | [Icon](https://luxor.ai/icon.svg) | [Luxor](https://luxor.ai/) |
 | Agent37 | `#819B68` | [App icon](https://www.agent37.com/192.png) | [Running indicators](https://www.agent37.com/) |
 | run.cloud | `#6EE7F9` | [Logo](https://run.cloud/run-cloud-logo.svg) | [Product accent](https://run.cloud/) |
@@ -19,5 +19,6 @@ The game requests marks directly from the providers or their website’s own ass
 | Styne | `#D9A07A` | [Icon](https://styne.ai/icon.svg?icon.0-3-tzxrlv6i6.svg) | [Apricot accent](https://styne.ai/) |
 | Avrea | `#D88D26` | [Favicon](https://avrea.com/favicon.svg) | [Avrea](https://avrea.com/) |
 | Archil | `#CA5551` | [Icon](https://archil.com/icon.svg) | [Accent](https://archil.com/) |
+| Groundbox | `#E27D4E` | [Cube mark](https://groundbox.dev/brand/mark.svg) | [Groundbox](https://groundbox.dev/) · copper underline, `#23211F` background and `#FAF9F7` outline |
 
 Not affiliated with any provider; logos are trademarks of their owners.

@@ -1,7 +1,7 @@
 import { families } from './families.js'
 import { Pen, mix } from './ink.js'
 import { unlock, sound, setMuted } from './sound.js'
-import { activity, combine, decode, demo, subscribe, states } from './feed.js'
+import { activity, combine, subscribe, states } from './feed.js'
 import { tier, quarters } from './town.js'
 import { feeds } from './config.js'
 import { mark } from './logos.js'
@@ -13,7 +13,6 @@ const icons = {
   cup: '<path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1q0 6 6 6m10-7h4v1q0 6-6 6m-4 2v6m-5 1h10"/>',
   sound: '<path d="M3 9h4l6-5v16l-6-5H3zM16 9q3 3 0 6m3-9q6 6 0 12"/>',
   mute: '<path d="M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5"/>',
-  dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3.2" d="M8 8h.1m4 4h.1m4 4h.1"/>',
   frame: '<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M8 12l4-4 4 4-4 4z"/>',
   siren: '<path d="M5 18v-5a7 7 0 0 1 14 0v5M3 18h18v3H3zM9 13q0-3 3-3M3 5l-2-2m20 2 2-2M12 3V1"/>',
   cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>',
@@ -45,13 +44,24 @@ const sources = isLocal && params.has('local') ? ['http://127.0.0.1:8787/feed.js
 const aside = $('aside'),
   panel = $('section'),
   dispatch = $('#dispatch')
+const offer = $('#offer')
+const dismissed = 'sandbox-mafia:ci-router-dismissed'
+try {
+  offer.hidden = localStorage.getItem(dismissed) === '1'
+} catch {}
+$('#dismiss').onclick = () => {
+  offer.hidden = true
+  try {
+    localStorage.setItem(dismissed, '1')
+  } catch {}
+}
 let muted = false
 addEventListener('pointerdown', () => unlock(view.spatial))
 addEventListener('keydown', () => unlock(view.spatial))
 function speak(f) {
   if (muted || !window.speechSynthesis) return
   speechSynthesis.cancel()
-  const voice = new SpeechSynthesisUtterance(f.line)
+  const voice = new SpeechSynthesisUtterance(quote)
   voice.lang = 'en-US'
   voice.rate = 0.87 + (f.index % 5) * 0.035
   voice.pitch = 0.65 + (f.index % 7) * 0.06
@@ -70,14 +80,12 @@ $('#sound').onclick = () => {
 
 let t = 0,
   world = combine([]),
-  sample,
-  unsubscribe,
   baseline,
   mode,
   selected,
   sort = 'running',
   family,
-  lastEvent
+  quote
 function notice({ f, kind, label, detail, key, scene, rival }) {
   const row = document.createElement('button')
   row.className = 'bulletin'
@@ -111,7 +119,6 @@ function report(scene, kind, label) {
   } else notice({ f, kind, label, detail: shore ? 'Waterfront' : f.place, scene })
 }
 function announce(e) {
-  lastEvent = e
   if (e.key) report(e, 'target', 'Hit ordered')
   if (e.shore) report(e, 'launch', 'Quay shootout')
   else if (!e.key) report(e, 'fight', 'Street chase')
@@ -130,7 +137,7 @@ function open(type, title, html) {
   panel.innerHTML = `<div class="kicker">${title}</div>${html}`
   aside.scrollTop = scroll
 }
-const button = (id, text, style = '') => `<button id="${id}" class="action ${style}">${text}</button>`
+const button = (id, text) => `<button id="${id}" class="action">${text}</button>`
 function ranking() {
   const order = [...families].sort((a, b) => world.stats.get(b)[sort] - world.stats.get(a)[sort])
   open(
@@ -166,20 +173,13 @@ function familySheet() {
     `<div class="mug">${mark(f)}<h2>${f.name}</h2></div>
     <p>${quarters[tier(s.running)]} · ${s.running} on the job · ${s.cpu} vCPU · ${s.recent} killed</p>
     <div class="crew">${members.map((c) => `<button class="row">${c.id}<span></span><b style="color:${signals[c.state]}">${stateNames[c.state]}</b></button>`).join('') || '<p>No crew in this district.</p>'}</div>
-    <p>Provider: ${s.status} · ${s.live} live</p>${sample ? button('clash', 'Start a turf war') : ''}${button('back', 'All families')}`,
+    <p>Provider: ${s.status} · ${s.live} live</p>${button('back', 'All families')}`,
   )
   panel.querySelectorAll('.row').forEach((b, i) => (b.onclick = () => openUnit(members[i])))
   $('#back').onclick = () => {
     close()
     ranking()
   }
-  if (sample)
-    $('#clash').onclick = () => {
-      const e = streets.clash(t, f)
-      close()
-      if (e) view.showFight(e)
-      else if (lastEvent) view.showFight(lastEvent)
-    }
 }
 function openFamily(f) {
   close()
@@ -199,31 +199,23 @@ function rapSheet() {
     'unit',
     'Rap sheet',
     `<div class="mug">${mark(f)}<div><h2>${f.name}</h2><small>${car.id}</small></div><canvas width="140" height="110"></canvas></div>
-    <blockquote>“${f.line}”</blockquote>
+    <blockquote>“${quote}”</blockquote>
     <dl><dt>Status</dt><dd style="color:${signals[state]}">${stateNames[state]} · ${state}</dd>
     <dt>vCPU</dt><dd>${car.cpu || 'Unknown'}</dd><dt>RAM</dt><dd>${car.ram ? car.ram + ' GB' : 'Unknown'}</dd>
     <dt>Zone</dt><dd id="zone"></dd><dt>Zone source</dt><dd>${car.kind}</dd>
     <dt>Started</dt><dd>${time(car.start)}</dd><dt>Stopped</dt><dd>${time(car.end)}</dd></dl>
-    ${button('district', f.place)}${sample && car.state !== 'stopped' ? button('hit', 'Force stop · Demo', 'danger') : ''}`,
+    ${button('district', f.place)}`,
   )
   $('#zone').textContent = car.zone
   const p = new Pen($('.mug canvas').getContext('2d'))
   vehicle(p, car, 69, 73, 0, 2.5, state, true)
   $('#district').onclick = () => openFamily(f)
-  if ($('#hit'))
-    $('#hit').onclick = () => {
-      if (streets.fights.length >= 2) {
-        $('#hit').textContent = 'Streets busy · Try again'
-        return
-      }
-      close()
-      load(combine([decode(sample.stop(car.id))]))
-      view.showFight(lastEvent)
-    }
 }
 function openUnit(car) {
   close()
   selected = car.key
+  const lines = car.family.lines
+  quote = lines[(lines.indexOf(quote) + 1) % lines.length]
   rapSheet()
   speak(car.family)
   view.follow(selected, streets)
@@ -245,7 +237,7 @@ $('#help').onclick = () => {
     <p>At 0 running units the storefront goes quiet. At 1 the clubhouse opens, 3 builds the headquarters and 7 unlocks an empire with annexes.</p>
     <div class="legend">${states.map((s, i) => `<i style="color:${signals[s]}">${['▼', '↓', 'Z', '↑', '×', '!'][i]}</i><b>${stateNames[s]}</b><span>${s}</span>`).join('')}</div>
     <p>Turf wars are for show. A stop turns a ride into a wreck until it leaves the feed. Nothing here controls a sandbox.</p>
-    <p>In Demo, force a stop from a rap sheet or start a turf war from an HQ. Pick Boat for a waterfront fight. Click a street alert to follow the action. The speaker controls the city mix and browser voices.</p>${button('tour', 'City overview')}`,
+    <p>Boat takes to the water at Pier 9. The speaker controls the city mix and browser voices.</p>${button('tour', 'City overview')}`,
   )
   $('#tour').onclick = () => {
     close()
@@ -258,54 +250,20 @@ function load(next, status = 'online') {
   baseline = status === 'online' ? next : null
   world = next
   streets.update(world, t)
-  $('#live').dataset.status = status
   const note = $('#note')
-  note.hidden = status === 'online'
-  note.textContent =
+  const quiet = status === 'online' && !families.some((f) => world.stats.get(f).running)
+  note.hidden = status === 'online' && !quiet
+  note.dataset.status = quiet ? 'quiet' : status
+  note.querySelector('span').textContent =
     {
       connecting: 'Calling the families…',
-      offline: 'Feed offline · Last report shown · Try Demo',
+      offline: 'Feed offline · Reconnecting…',
       partial: 'Partial feed · Some reports are stale',
-    }[status] || ''
+      quiet: 'Quiet night in Vibe City',
+    }[note.dataset.status] || ''
   if (mode === 'unit') rapSheet()
   if (mode === 'family') familySheet()
   if (mode === 'rank') ranking()
-}
-function switchMode(fake, initial = false) {
-  unsubscribe?.()
-  close()
-  streets.cars.clear()
-  streets.fights = []
-  streets.aftermath = []
-  streets.pending = []
-  streets.next = t + 9
-  baseline = null
-  lastEvent = null
-  dispatch.replaceChildren()
-  $('#demo').ariaPressed = String(fake)
-  $('#live').ariaPressed = String(!fake)
-  if (fake) {
-    sample = demo(Math.min(600, Math.max(15, Number(params.get('size')) || 106)))
-    const start = sample.snapshot()
-    load(combine([decode(start)]))
-    const timer = setInterval(() => load(combine([decode(sample.tick())])), start.intervalSeconds * 1000)
-    unsubscribe = () => clearInterval(timer)
-  } else {
-    sample = null
-    load(combine([]), 'connecting')
-    unsubscribe = subscribe(sources, load)
-  }
-  if (innerWidth >= 1200) ranking()
-  view.home(initial)
-  if (fake) params.set('demo', '1')
-  else params.delete('demo')
-  history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''))
-}
-$('#live').onclick = () => {
-  if (sample) switchMode(false)
-}
-$('#demo').onclick = () => {
-  if (!sample) switchMode(true)
 }
 try {
   await view.setup(streets, openUnit, openFamily, close)
@@ -314,7 +272,10 @@ try {
   $('#curtain span').textContent = 'The city could not load. Reload to retry.'
   throw error
 }
-switchMode(params.get('demo') === '1', true)
+load(combine([]), 'connecting')
+subscribe(sources, load)
+if (innerWidth >= 1200) ranking()
+view.home(true)
 let last = performance.now()
 function frame(now) {
   const dt = Math.min(0.08, (now - last) / 1000)

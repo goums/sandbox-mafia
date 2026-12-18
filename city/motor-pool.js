@@ -20,6 +20,7 @@ const names = [
   'Town Taxi',
   'Aurelia',
   'Reserve',
+  'Copper Courier',
 ]
 const buttons = [...document.querySelectorAll('button')]
 let variant = 1

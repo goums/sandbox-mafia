@@ -14,18 +14,29 @@ const districts = [
   ['styne', 'Styne', '#D9A07A', 0, 0, 'Old Town', 'I keep the books. You keep the change.'],
   ['avrea', 'Avrea', '#D88D26', 3, 0, 'East Bay', 'Fast cars, faster favors.'],
   ['archil', 'Archil', '#CA5551', 0, 3, 'The Vault', 'The family fortune is in good hands.'],
+  [
+    'groundbox',
+    'Groundbox',
+    '#E27D4E',
+    4,
+    2,
+    'The Relay',
+    'Every call on this coast goes through us.',
+    'One ring for business. Two for trouble.',
+    'Keep the meter running. I’ll take the long way.',
+  ],
 ]
 
 export const block = 340
 export const slope = 0.51
-export const families = districts.map(([id, name, color, i, j, place, line], index) => ({
+export const families = districts.map(([id, name, color, i, j, place, ...lines], index) => ({
   id,
   name,
   color,
   i,
   j,
   place,
-  line,
+  lines,
   index,
   x: (i - j) * block,
   y: (i + j - 4) * block * slope,

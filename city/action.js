@@ -189,7 +189,7 @@ export class Streets {
     this.fights = this.fights.filter((e) => t - e.start < 5.6)
     this.processStops(t)
     if (t >= this.next) {
-      if (!this.fights.length) this.clash(t)
+      if (!this.fights.length && [...this.cars.values()].some((car) => car.state === 'running')) this.clash(t)
       this.next = t + 20 + Math.random() * 18
     }
     for (const c of this.cars.values()) this.locate(c, t)

@@ -3,12 +3,21 @@
   "version": "2.0.0",
   "type": "module",
   "private": true,
-  "bin": { "sandbox-mafia": "./serve.js" },
-  "files": ["city", "serve.js", "LOGOS.md"],
+  "bin": { "sandbox-mafia": "./cli.mjs" },
+  "files": ["city", "serve.js", "cli.mjs", "dist-server", "LOGOS.md", "FEED.md"],
   "scripts": {
-    "start": "node serve.js",
-    "test": "node --test",
-    "build": "node build.js"
+    "start": "node cli.mjs",
+    "test": "tsx --test test/*.test.js tests/*.test.ts",
+    "build": "node build.js",
+    "build:feed": "vite build --config vite.server.config.ts",
+    "prepare": "npm run build:feed",
+    "typecheck": "tsc --noEmit"
   },
-  "engines": { "node": ">=20" }
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  },
+  "engines": { "node": "^20.19.0 || >=22.12.0" }
 }

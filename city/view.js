@@ -47,7 +47,7 @@ const coord = (x, y) => [(x - w / 2) / cam.z + cam.x, (y - h / 2) / cam.z + cam.
 const fitZoom = () => Math.min(w / 3040, h / 1790)
 const zoom = (z) => clamp(z, fitZoom() * 0.93, Math.min(1.58, w / 662, h / 450))
 export const home = (instant = false) => {
-  const inset = w >= 1200 && !document.querySelector('aside').hidden ? 370 : 0
+  const inset = w >= 1200 && !document.querySelector('aside').hidden ? 426 : 0
   const z = zoom(clamp(Math.min((w - 156 - inset) / 1360, h / 830), 0.55, 1.45))
   move(inset / (2 * z), inset ? -112 : -38, z)
   if (instant) {
@@ -84,14 +84,14 @@ function resize() {
 function focus(x, y, z, panel = true) {
   const small = w <= 620
   z = zoom(z)
-  move(x + (panel && !small ? 163 / z : 0), y + (panel && small ? (h * 0.21) / z : 0), z)
+  move(x + (panel && !small ? 208 / z : 0), y + (panel && small ? (h * 0.21) / z : 0), z)
 }
 export function locate(f, panel = true) {
   const dock = f.id === 'boat'
   focus(
     f.x - (dock ? 76 : 0),
     f.y + (dock ? 17 : -30),
-    Math.min((w - (panel && w > 620 ? 360 : 0)) / (dock ? 740 : 660), h / (dock ? 560 : 465)),
+    Math.min((w - (panel && w > 620 ? 426 : 0)) / (dock ? 740 : 660), h / (dock ? 560 : 465)),
     panel,
   )
 }
@@ -265,7 +265,7 @@ export function render(world, streets, t, dt, selected) {
     const car = streets.cars.get(tracked)
     if (!car) tracked = null
     else if (goal) {
-      goal.x = car.x + (w <= 620 ? 0 : 163 / goal.z)
+      goal.x = car.x + (w <= 620 ? 0 : 208 / goal.z)
       goal.y = car.y + (w <= 620 ? (h * 0.21) / goal.z : 0)
     }
   }
@@ -351,7 +351,7 @@ export function render(world, streets, t, dt, selected) {
         c.restore()
       }
     }
-    if (!cheap) pavement(p, t, visible, n)
+    if (!cheap || (cam.z > 0.45 && streets.cars.size < 50)) pavement(p, t, visible, n)
   }
   for (const e of events) if (e.key) blastLight(p, e)
   if (!cheap) {

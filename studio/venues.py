@@ -49,6 +49,7 @@ NAMES = [
     "BISTRO",
     "RACING",
     "BANK",
+    "RELAY",
 ]
 
 LETTERS = {
@@ -506,6 +507,31 @@ def cabaret(i, wall, col, neon):
                     box(51, -30 + 6 * k, 34 + j * 6, 1.4, 6, 6, INK if (j + k) % 2 else MARBLE)
 
 
+def relay(col, neon):
+    graphite = metal("302d2a", 0.44, 0.31)
+    for k in range(3):
+        z = 32 + k * 23
+        w, d = 96 - k * 15, 76 - k * 11
+        window_wall(0, 0, z, w, d, 1, 20, 12, graphite, col, 2)
+        for j, mat in enumerate([GILT, neon, MARBLE]):
+            band(0, 0, z + 19 + j * 1.3, w + 4, d + 4, mat, 5, 1.3)
+        for s in [-1, 1]:
+            box(s * (w / 2 - 4), d / 2, z, 5, 5, 19, col, 0.48, 1.1)
+            box(w / 2, s * (d / 2 - 4), z, 5, 5, 19, col, 0.48, 1.1)
+    band(0, 0, 101, 49, 49, graphite, 5, 4)
+    band(0, 0, 105, 45, 45, neon, 5, 2)
+    band(0, 0, 107, 42, 42, graphite, 5, 3)
+    for z in [110, 137]:
+        for s in [-1, 1]:
+            rod((-13.5, s * 13.5, z), (13.5, s * 13.5, z), 0.93, PEARL)
+            rod((s * 13.5, -13.5, z), (s * 13.5, 13.5, z), 0.93, PEARL)
+    for x in [-13.5, 13.5]:
+        for y in [-13.5, 13.5]:
+            rod((x, y, 110), (x, y, 137), 0.93, PEARL)
+    box(0, 0, 111, 26, 26, 25, graphite, 1.5, 2)
+    light((0, 24, 113), "ff9357", 65, 6)
+
+
 def venue(index):
     reset()
     moon(3.3)
@@ -528,11 +554,13 @@ def venue(index):
         villa(index, wall, col, neon)
     if index in [6, 8, 13]:
         cabaret(index, wall, col, neon)
+    if index == 15:
+        relay(col, neon)
     realize()
     img = render("hq-" + str(index), 312, 312, 3, 73, bloom=0.53)
     pack(livery(img, index), "hq-" + str(index))
 
 
 if __name__ == "__main__":
-    for i in sys.argv[1:] or range(1, 15):
+    for i in sys.argv[1:] or range(1, len(BRANDS)):
         venue(int(i))

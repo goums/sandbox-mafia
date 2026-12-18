@@ -22,7 +22,7 @@ test('the published art includes every district, landscape and fleet layer withi
     if (name === 'fleet') {
       assert.equal(image.toString('ascii', 12, 16), 'VP8X')
       assert.equal(image.readUIntLE(24, 3) + 1, 272 * 6)
-      assert.equal(image.readUIntLE(27, 3) + 1, 240 * 18)
+      assert.equal(image.readUIntLE(27, 3) + 1, 240 * 19)
     }
     bytes += image.length
   }

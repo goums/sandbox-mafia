@@ -1,4 +1,7 @@
 dist/
+dist-server/
+.env
+.env.*
 node_modules/
 __pycache__/
 .ruff_cache/

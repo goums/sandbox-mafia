@@ -118,7 +118,7 @@ def motor(index, size=1, wreck=False, livery=None):
     rear = -11.25 - long * 1.65
     front = 11.7 + long * 1.45
     w = 34 + long * 3.1
-    high = [14, 15, 17, 16, 13, 17, 13, 14, 13, 12, 15, 16, 16, 13, 16][index]
+    high = [14, 15, 17, 16, 13, 17, 13, 14, 13, 12, 15, 16, 16, 13, 16, 16][index]
     if wreck:
         paint = metal("463b41", 0.3, 0.65)
         shade = "201d24"
@@ -182,7 +182,7 @@ def motor(index, size=1, wreck=False, livery=None):
             box(s * (nose + 1.3), a * 4.9, 2.92, 1.6, 0.8, 2.3, trim, 0.28)
         box(s * (nose + 2), 0, 2.77, 0.19, 4.35, 1.46, "ecceb0", 0.06)
     rod((front - 5, 0, 11.65), (front + 4.8, 0, 11.65), 0.16, trim)
-    if index in [0, 3, 6, 8, 13] and not wreck:
+    if index in [0, 3, 6, 8, 13, 15] and not wreck:
         for s in [-1, 1]:
             box(front, s * 1.85, 11.54, 10.55, 1.48, 0.16, CREAM if index != 6 else shade, 0.07)
     if index in [5, 7, 13, 14] and not wreck:
@@ -222,8 +222,15 @@ def motor(index, size=1, wreck=False, livery=None):
         for s in [-1, 1]:
             tube([(-3, 7 * s, 9), (-4, 5 * s, 13), (-5, 0, 15.5)], 0.28, trim)
     else:
-        width = [16, 20, 14, 23, 18, 15, 16, 13, 19, 15, 20, 10, 21, 15, 20][index] + long * 1.9
+        width = [16, 20, 14, 23, 18, 15, 16, 13, 19, 15, 20, 10, 21, 15, 20, 19][index] + long * 1.9
         top = metal("faf1d2", 0.2) if index in [3, 12] else shade if index in [1, 7, 5] else paint
+        if index == 15:
+            top = metal("23211f", 0.3)
+            box(-6, 0, high + 0.85, 8.7, 10, 3.3, top, 0.54, 0.86)
+            for s in [-1, 1]:
+                box(-6 + 2.9 * s, 0, high + 1, 0.63, 10.2, 3.3, BRASS, 0.12)
+                box(-5, 7.66 * s, 5.8, 13, 0.29, 0.83, CREAM, 0.1)
+                cyl(front, 5.1 * s, 11.8, 0.72, 0.68, BRASS, 0.12)
         roof(-3.65, width, high, top, trim, 3.2 if index in [6, 8, 13] else 2.25, open_top)
         if index == 3:
             for s in [-1, 1]:
@@ -339,10 +346,11 @@ def launch(size, wreck):
 def bake_car(index, size=1):
     reset()
     moon(0.7)
-    if index >= 16:
-        launch(size, index == 17)
+    if index > len(BRANDS):
+        launch(size, index == len(BRANDS) + 2)
     else:
-        motor(index if index != 15 else 1, size, index == 15)
+        wreck = index == len(BRANDS)
+        motor(1 if wreck else index, size, wreck)
     box(0, 0, -1, 90, 90, 0.94, "353854", hidden=True)
     realize()
     for back in (False, True):
@@ -350,16 +358,16 @@ def bake_car(index, size=1):
 
 
 def bake_fleet():
-    atlas = Image.new("RGBA", (272 * 6, 240 * 18))
-    for i in range(18):
+    rows = len(BRANDS) + 3
+    atlas = Image.new("RGBA", (272 * 6, 240 * rows))
+    for i in range(rows):
         for k in range(3):
-            size = k if i not in [15, 17] else 1
-            if size == k and not os.getenv("REPACK"):
-                bake_car(i, size)
+            if i in [rows - 3, rows - 1] and k != 1:
+                continue
+            if not os.getenv("REPACK"):
+                bake_car(i, k)
             for v in [0, 1]:
-                if i in [15, 17] and k != 1:
-                    continue
-                im = Image.open(CACHE / f"car-{i}-{size}-{v}.png")
+                im = Image.open(CACHE / f"car-{i}-{k}-{v}.png")
                 atlas.paste(livery(im, i), (272 * (2 * k + v), 240 * i))
     pack(atlas, "fleet", 93)
 

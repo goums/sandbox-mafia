@@ -196,7 +196,7 @@ if __name__ == "__main__":
     for style in ["yard", "garden"]:
         grounds(0, style)
     for stage in range(2):
-        atlas = Image.new("RGBA", (5 * 352, 3 * 352))
-        for i in range(15):
-            atlas.paste(storefront(i, stage), (i % 5 * 352, i // 5 * 352))
+        atlas = Image.new("RGBA", (4 * 352, 4 * 352))
+        for i in range(len(BRANDS)):
+            atlas.paste(storefront(i, stage), (i % 4 * 352, i // 4 * 352))
         pack(atlas, f"stores-{stage}")

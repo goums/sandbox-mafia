@@ -13,7 +13,7 @@ const border = (n, h, t = 14) => [
   [-n, n - t, h],
   [-n, -n + t, h],
 ]
-const heights = [112, 185, 180, 167, 153, 160, 130, 137, 136, 142, 182, 166, 144, 151, 138]
+const heights = [112, 185, 180, 167, 153, 160, 130, 137, 136, 142, 182, 166, 144, 151, 138, 170]
 export function tier(count) {
   return count >= 7 ? 3 : count >= 3 ? 2 : count > 0 ? 1 : 0
 }
@@ -56,7 +56,7 @@ export function outskirts(p) {
   const neighbors = new Map()
   for (let i = -11; i <= 12; i++)
     for (let j = -11; j <= (i < 2 ? 3 : 2); j++) {
-      if (i >= 0 && i < 4 && j >= 0) continue
+      if (families.some((f) => f.i === i && f.j === j)) continue
       const x = (i - j) * block,
         y = (i + j - 4) * block * slope
       if (Math.abs(x) > 3200 || y < -2200 || y > 1750) continue
@@ -237,8 +237,8 @@ export function district(p, f, level) {
   if (level < 2) {
     c.drawImage(
       assets['stores-' + level],
-      (f.index % 5) * 352,
-      Math.floor(f.index / 5) * 352,
+      (f.index % 4) * 352,
+      Math.floor(f.index / 4) * 352,
       352,
       352,
       -88,
@@ -254,7 +254,7 @@ export function district(p, f, level) {
     c.drawImage(assets['hq-' + f.index], -156, -229, 312, 312)
   }
   c.restore()
-  if (!dock && level > 0) {
+  if (!dock) {
     p.density = 3
     const bays =
       level === 3
@@ -269,7 +269,12 @@ export function district(p, f, level) {
               [89, 48, 2],
               [-8, 101, 1],
             ]
-          : [[85, 5, 2]]
+          : level === 1
+            ? [
+                [85, 5, 2],
+                [85, -28, 0],
+              ]
+            : [[85, ((f.index % 3) - 1) * 25, f.index % 2 ? 2 : 0]]
     for (const [u, v, dir] of bays)
       vehicle(p, { family: f, cpu: 2, ram: 4 }, ...xy(u, v, 4), dir, 0.72, 'sleeping', true)
   }

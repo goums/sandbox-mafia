@@ -256,5 +256,5 @@ def yard(index):
 
 
 if __name__ == "__main__":
-    for i in sys.argv[1:] or range(1, 15):
+    for i in sys.argv[1:] or range(1, len(BRANDS)):
         yard(int(i))

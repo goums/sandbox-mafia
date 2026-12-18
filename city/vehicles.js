@@ -1,5 +1,6 @@
 import { ink, mix, gold, paper, xy } from './ink.js'
 import { assets } from './assets.js'
+import { families } from './families.js'
 
 const cache = new Map()
 let headlights
@@ -24,7 +25,7 @@ function beams() {
   return headlights
 }
 function model(family, back, boat, wreck, variant, level, lit) {
-  const row = boat ? (wreck ? 17 : 16) : wreck ? 15 : family.index
+  const row = boat ? families.length + (wreck ? 2 : 1) : wreck ? families.length : family.index
   const column = 2 * (wreck ? 1 : variant) + Number(back)
   const key = (row * 6 + column) * 10 + level + (lit ? 5 : 0)
   if (!cache.has(key)) {

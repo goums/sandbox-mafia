@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { demo, decode, combine, kinds, states } from '../city/feed.js'
+import { decode, combine, kinds, states } from '../city/feed.js'
+import { demo } from '../fixtures/demo.js'
 import { byId, families, neighbors } from '../city/families.js'
 import { Streets, point, unitSize } from '../city/action.js'
 import { height } from '../city/town.js'
@@ -13,7 +14,8 @@ test('demo documents have parallel columns and correct per-provider totals', () 
   assert.equal(doc.units.n, 300)
   for (let tick = 0; tick < 15; tick++) {
     assert.equal(doc.format, 'sandbox-activity-feed/v1')
-    assert.equal(doc.providers.length, 15)
+    assert.equal(doc.providers.length, 16)
+    assert.equal(doc.providers[15].id, 'groundbox')
     assert.equal(doc.zones.length, 4)
     const w = build(doc)
     assert.equal(w.units.size, doc.units.n)
@@ -108,7 +110,10 @@ test('running territory and vehicle scales respond to resources', () => {
 })
 test('hits near a waterfront corner approach along the same street', () => {
   const f = byId.get('munito')
-  const streets = new Streets(() => {}, () => {})
+  const streets = new Streets(
+    () => {},
+    () => {},
+  )
   for (const phase of [0.002, 0.249, 0.251, 0.49, 0.501, 0.749, 0.751, 0.999]) {
     const old = { ...point(f, phase), phase }
     streets.fights = []
