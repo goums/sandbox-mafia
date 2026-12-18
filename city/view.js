@@ -26,6 +26,10 @@ const land = get('land'),
   tags = get('labels')
 const miniX = 0.088,
   miniY = 0.112
+const sidebar = () => {
+  const panel = document.querySelector('aside').getBoundingClientRect()
+  return panel.left > w - panel.right + 1 ? w - panel.left : 0
+}
 const bright = (f) => mix(f.color, '#ffffff', 0.3)
 const cache = new Map()
 const layers = Array.from({ length: 8 }, () => [])
@@ -39,6 +43,7 @@ let w,
   dirty = true,
   goal,
   tracked,
+  trackedInset,
   pursuit,
   hover,
   slow = 0
@@ -47,7 +52,7 @@ const coord = (x, y) => [(x - w / 2) / cam.z + cam.x, (y - h / 2) / cam.z + cam.
 const fitZoom = () => Math.min(w / 3040, h / 1790)
 const zoom = (z) => clamp(z, fitZoom() * 0.93, Math.min(1.58, w / 662, h / 450))
 export const home = (instant = false) => {
-  const inset = w >= 1200 && !document.querySelector('aside').hidden ? 426 : 0
+  const inset = w >= 1200 ? sidebar() : 0
   const z = zoom(clamp(Math.min((w - 156 - inset) / 1360, h / 830), 0.55, 1.45))
   move(inset / (2 * z), inset ? -112 : -38, z)
   if (instant) {
@@ -78,20 +83,21 @@ function resize() {
     c.height = h * dpr
   }
   cam.z = zoom(cam.z)
+  if (tracked) trackedInset = sidebar()
   if (goal) goal.z = zoom(goal.z)
   dirty = true
 }
 function focus(x, y, z, panel = true) {
-  const small = w <= 620
+  const inset = panel ? sidebar() : 0
   z = zoom(z)
-  move(x + (panel && !small ? 208 / z : 0), y + (panel && small ? (h * 0.21) / z : 0), z)
+  move(x + inset / (2 * z), y + (panel && !inset ? (h * 0.21) / z : 0), z)
 }
 export function locate(f, panel = true) {
   const dock = f.id === 'boat'
   focus(
     f.x - (dock ? 76 : 0),
     f.y + (dock ? 17 : -30),
-    Math.min((w - (panel && w > 620 ? 426 : 0)) / (dock ? 740 : 660), h / (dock ? 560 : 465)),
+    Math.min((w - (panel ? sidebar() : 0)) / (dock ? 740 : 660), h / (dock ? 560 : 465)),
     panel,
   )
 }
@@ -100,6 +106,7 @@ export function follow(key, streets) {
   if (!car) return
   focus(car.x, car.y, Math.max(1.48, cam.z))
   tracked = key
+  trackedInset = sidebar()
 }
 export function showFight(e) {
   if (e.age >= 5.6 || (e.key && e.age >= 4.1)) {
@@ -265,8 +272,8 @@ export function render(world, streets, t, dt, selected) {
     const car = streets.cars.get(tracked)
     if (!car) tracked = null
     else if (goal) {
-      goal.x = car.x + (w <= 620 ? 0 : 208 / goal.z)
-      goal.y = car.y + (w <= 620 ? (h * 0.21) / goal.z : 0)
+      goal.x = car.x + trackedInset / (2 * goal.z)
+      goal.y = car.y + (trackedInset ? 0 : (h * 0.21) / goal.z)
     }
   }
   if (goal) {
@@ -401,10 +408,7 @@ export async function setup(streets, openUnit, openFamily, close) {
     pin.style.top = `${50 + (100 * (f.y - center[1]) * miniY) / 156}%`
     pin.style.setProperty('--color', bright(f))
     pin.innerHTML = mark(f)
-    pin.onclick = () => {
-      close()
-      locate(f, false)
-    }
+    pin.onclick = () => locate(f, false)
     get('quarters').append(pin)
   }
   function hit(x, y) {
@@ -470,6 +474,7 @@ export async function setup(streets, openUnit, openFamily, close) {
     pointers.delete(e.pointerId)
     traffic.style.cursor = 'grab'
     if (drag && !drag.moved) {
+      if (w < 900 && get('rank').ariaExpanded === 'true') return close()
       const unit = hit(e.x, e.y)
       if (unit) openUnit(unit)
       else {
@@ -487,6 +492,7 @@ export async function setup(streets, openUnit, openFamily, close) {
     zoomAt((goal?.z || cam.z) * Math.exp(-clamp(delta, -140, 140) * 0.0011), e.clientX, e.clientY)
   }
   get('world').addEventListener('wheel', wheel, { passive: false })
+  get('radar').onclick = close
   get('plus').onclick = () => zoomAt((goal?.z || cam.z) * 1.18)
   get('minus').onclick = () => zoomAt((goal?.z || cam.z) / 1.18)
   get('fit').onclick = () => {

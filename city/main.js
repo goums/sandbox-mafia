@@ -127,6 +127,7 @@ const streets = new Streets(announce, sound, view.visible, report)
 function close() {
   mode = selected = family = null
   aside.hidden = true
+  $('#rank').ariaExpanded = 'false'
   view.release()
   document.querySelectorAll('.tag.active').forEach((el) => el.classList.remove('active'))
 }
@@ -134,6 +135,7 @@ function open(type, title, html) {
   const scroll = mode === type ? aside.scrollTop : 0
   aside.hidden = false
   mode = type
+  $('#rank').ariaExpanded = String(mode === 'rank')
   panel.innerHTML = `<div class="kicker">${title}</div>${html}`
   aside.scrollTop = scroll
 }

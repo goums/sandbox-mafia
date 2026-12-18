@@ -105,14 +105,29 @@ body:after {
   background-color: var(--panel);
 }
 header,
-#camera,
-#radar,
-#dispatch,
-#note,
-footer,
-aside {
+#hud,
+footer {
   position: fixed;
   z-index: 2;
+}
+#hud {
+  inset: 84px var(--pad) calc(var(--pad) + 6px);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  pointer-events: none;
+}
+#dock {
+  grid-area: 2 / 1;
+  display: flex;
+  align-items: end;
+  gap: 9px;
+}
+#radar,
+#camera button,
+aside {
+  pointer-events: auto;
 }
 header {
   top: var(--pad);
@@ -158,30 +173,52 @@ aside .action {
 #offer {
   display: flex;
   align-items: center;
-  min-height: 46px;
-  padding: 4px 5px 4px 16px;
+  padding: 9px 5px 9px 14px;
   margin: 0 10px;
-  border-color: #cf9b54;
-  background: linear-gradient(115deg, #302636, #171e2f 80%);
+  border-color: #e3b46b;
+  background: linear-gradient(115deg, #372b2d, #1d2030 45%, #121b2b);
+  box-shadow:
+    inset 0 0 0 3px #101523,
+    inset 0 0 0 4px #ffd99138,
+    0 0 16px #ffb74527,
+    var(--shadow);
 }
 #offer a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
   color: var(--paper);
   text-decoration: none;
-  font-size: 13px;
-  padding: 5px 10px 5px 0;
-  line-height: 1.35;
+  padding-right: 10px;
+}
+#offer img {
+  width: 35px;
+  filter: drop-shadow(0 2px 1px #080e1c);
 }
 #offer strong {
+  display: block;
   color: var(--gold);
-  font: bold 16px Georgia;
+  font: bold 19px/1.15 Georgia;
+  text-shadow: 0 2px #151522;
 }
 #offer small {
   font-size: 12px;
-  color: #ffcf89;
+  color: #eee1ce;
 }
-#offer a:hover b,
-#offer a:focus-visible b {
-  text-decoration: underline;
+.trial {
+  padding: 8px 11px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 750;
+  border-radius: 4px;
+  background: linear-gradient(#ffda8f, #e9ab50);
+  box-shadow:
+    inset 0 1px #ffefc3,
+    0 2px #8d542d;
+}
+#offer a:is(:hover, :focus-visible) .trial {
+  filter: brightness(1.12);
 }
 #dismiss {
   font-size: 19px;
@@ -294,8 +331,6 @@ nav #rank {
   display: none;
 }
 #camera {
-  right: var(--pad);
-  bottom: calc(var(--pad) + 8px);
   flex-direction: column;
   align-items: center;
 }
@@ -309,8 +344,6 @@ nav #rank {
 #radar {
   display: flex;
   align-items: center;
-  bottom: calc(var(--pad) + 6px);
-  left: var(--pad);
   flex-direction: column;
   gap: 2px;
   padding: 11px 8px;
@@ -376,13 +409,16 @@ nav #rank {
   color: var(--paper);
 }
 #dispatch {
-  left: var(--pad);
-  top: 122px;
-  display: grid;
+  grid-area: 1 / 1;
+  margin-top: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
   gap: 7px;
-  pointer-events: none;
+  container: alerts / size;
 }
 .bulletin {
+  flex: none;
   width: 244px;
   padding: 10px 12px;
   text-align: left;
@@ -468,9 +504,8 @@ nav #rank {
   }
 }
 #note {
-  left: 50%;
-  bottom: calc(var(--pad) + 8px);
-  translate: -50%;
+  grid-area: 2 / 2;
+  place-self: end center;
   padding: 14px 20px;
   font-size: 13px;
 }
@@ -509,14 +544,21 @@ footer {
   pointer-events: none;
 }
 aside {
-  top: 84px;
-  right: calc(var(--pad) + 58px);
-  width: min(345px, calc(100vw - 32px));
-  max-height: calc(100% - 111px);
+  grid-area: 1 / 3 / -1 / 4;
+  align-self: start;
+  position: relative;
+  width: min(345px, calc(100vw - 2 * var(--pad) - 284px));
+  max-height: calc(100% - 30px);
   padding: 6px;
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #907751 #101624;
+}
+@media (max-width: 980px) {
+  #hud:has(aside:not([hidden])) #note {
+    display: none;
+  }
 }
 #close {
   position: absolute;
@@ -668,16 +710,6 @@ blockquote {
   color: #aeb5c3;
 }
 @media (max-width: 1130px) {
-  #offer a {
-    display: grid;
-    text-align: center;
-  }
-  #offer strong {
-    font-size: 14px;
-  }
-  #offer {
-    padding-left: 12px;
-  }
   #rank span {
     display: none;
   }
@@ -686,7 +718,34 @@ blockquote {
     padding: 0;
   }
 }
-@media (max-width: 850px) {
+@media (max-width: 1199px) {
+  #offer {
+    padding: 7px 4px 7px 10px;
+  }
+  #offer a {
+    gap: 8px;
+    padding-right: 7px;
+  }
+  #offer strong {
+    font-size: 17px;
+  }
+  #offer img {
+    width: 30px;
+  }
+  #offer small,
+  .trial {
+    font-size: 11px;
+  }
+  .trial {
+    padding: 8px;
+  }
+}
+@media (min-width: 791px) and (max-width: 960px), (max-width: 469px) {
+  #offer small span {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
   :root {
     --pad: 12px;
   }
@@ -713,15 +772,22 @@ blockquote {
   #totals {
     font-size: 10px;
   }
+  #hud {
+    top: calc(84px + var(--offer-height, 0px));
+  }
+  aside {
+    width: 312px;
+    max-height: min(70dvh, calc(100% - 24px));
+  }
   #dispatch {
-    top: 85px;
+    margin-top: 0;
   }
   #note {
     padding: 10px 12px;
     font-size: 12px;
   }
 }
-@media (max-width: 740px) {
+@media (max-width: 790px) {
   body:has(#offer:not([hidden])) {
     --offer-height: 53px;
   }
@@ -736,25 +802,11 @@ blockquote {
     justify-content: center;
     border-radius: 0;
     border-width: 0 0 1px;
-    padding: 0 38px 0 8px;
-  }
-  #offer a {
-    font-size: clamp(11px, 3.3vw, 13px);
-    padding: 0;
-  }
-  #offer small {
-    font-size: 11px;
+    padding: 0 5px 0 8px;
+    box-shadow: 0 2px 12px #0a101c80;
   }
   #dismiss {
-    position: absolute;
-    right: 4px;
-  }
-  #dispatch {
-    top: calc(84px + var(--offer-height, 0px));
-  }
-  aside {
-    top: calc(84px + var(--offer-height, 0px));
-    max-height: calc(100% - 106px - var(--offer-height, 0px));
+    min-height: 38px;
   }
 }
 @media (max-width: 620px) {
@@ -784,9 +836,12 @@ blockquote {
     font-size: 9px;
     letter-spacing: 0;
   }
+  #camera button {
+    width: 44px;
+    height: 44px;
+  }
   #dispatch {
     gap: 4px;
-    top: calc(78px + var(--offer-height, 0px));
   }
   .bulletin {
     width: 191px;
@@ -813,21 +868,11 @@ blockquote {
     margin-left: 3px;
   }
   #note {
-    bottom: 174px;
     max-width: 88vw;
     white-space: normal;
   }
   footer {
     font-size: 8px;
-  }
-  aside {
-    top: auto;
-    bottom: 16px;
-    width: min(345px, calc(100vw - 2 * var(--pad) - 58px));
-    max-height: min(53%, calc(100% - 106px - var(--offer-height, 0px)));
-  }
-  body:has(aside:not([hidden])) :is(#radar, #note) {
-    visibility: hidden;
   }
   section {
     padding: 12px;
@@ -847,7 +892,43 @@ blockquote {
     height: 18px;
   }
 }
+@media (max-width: 479px), (max-width: 620px) and (min-height: 520px) {
+  #hud {
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) minmax(0, auto) auto;
+    top: calc(78px + var(--offer-height, 0px));
+  }
+  #hud:has(aside:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, min(42dvh, 390px)) auto;
+  }
+  #dock {
+    grid-row: 3;
+  }
+  #note {
+    grid-column: 1;
+  }
+  aside {
+    grid-area: 2 / 1;
+    place-self: end center;
+    width: min(360px, 100%);
+    max-height: 100%;
+  }
+}
 @media (max-width: 365px) {
+  #offer img {
+    width: 24px;
+  }
+  #offer a {
+    gap: 5px;
+    padding-right: 4px;
+  }
+  #offer small,
+  .trial {
+    font-size: 10px;
+  }
+  .trial {
+    padding: 8px 6px;
+  }
   #brand img:last-child {
     display: none;
   }
@@ -863,15 +944,62 @@ blockquote {
   }
 }
 @media (max-height: 640px) {
-  #dispatch .bulletin:nth-child(n + 4) {
-    visibility: hidden;
-  }
   #quarters {
     width: 161px;
   }
 }
-@media (max-height: 480px) {
+@media (max-width: 620px) and (max-height: 519px) {
+  #quarters {
+    width: 124px;
+  }
+  #camera button {
+    width: 36px;
+    height: 36px;
+  }
+  aside {
+    font-size: 12px;
+  }
+  section {
+    padding: 8px;
+  }
+  .row {
+    gap: 5px;
+  }
+  section h2 {
+    font-size: 21px;
+  }
+  .switch button {
+    font-size: 11px;
+    padding: 5px 2px;
+  }
+}
+@media (min-width: 480px) and (max-width: 620px) and (max-height: 519px) {
+  aside {
+    width: min(312px, calc(100vw - 240px));
+  }
+}
+@container alerts (height < 300px) {
+  #dispatch .bulletin:nth-child(n + 5) {
+    visibility: hidden;
+  }
+}
+@container alerts (height < 240px) {
+  #dispatch .bulletin:nth-child(n + 4) {
+    visibility: hidden;
+  }
+}
+@container alerts (height < 180px) {
   #dispatch .bulletin:nth-child(n + 3) {
+    visibility: hidden;
+  }
+}
+@container alerts (height < 120px) {
+  #dispatch .bulletin:nth-child(n + 2) {
+    visibility: hidden;
+  }
+}
+@container alerts (height < 60px) {
+  #dispatch .bulletin {
     visibility: hidden;
   }
 }

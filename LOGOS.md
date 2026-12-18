@@ -22,3 +22,7 @@ The game requests marks directly from the providers or their website’s own ass
 | Groundbox | `#E27D4E` | [Cube mark](https://groundbox.dev/brand/mark.svg) | [Groundbox](https://groundbox.dev/) · copper underline, `#23211F` background and `#FAF9F7` outline |
 
 Not affiliated with any provider; logos are trademarks of their owners.
+
+## CI Router banner
+
+[ci-router.svg](city/ci-router.svg) is the three-circle mark from the [CI Router header](https://ci-router.com/), served locally with the game.

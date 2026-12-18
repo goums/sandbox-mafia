@@ -24,13 +24,17 @@
       </button>
       <div id="offer" class="plate">
         <a href="https://ci-router.com/?utm_source=sandbox-mafia" target="_blank" rel="noopener noreferrer">
-          <span><strong>Join the war</strong> — run your CI on <b>ci-router.com</b></span>
-          <small>· 14-day free trial</small>
+          <img src="ci-router.svg" alt="" />
+          <span>
+            <strong>Join the war</strong>
+            <small><span>Run your CI on </span><b>ci-router.com</b> · 14-day free trial</small>
+          </span>
+          <span class="trial">Start free trial →</span>
         </a>
         <button id="dismiss" aria-label="Dismiss offer" title="Dismiss">×</button>
       </div>
       <nav>
-        <button id="rank" data-icon="cup" class="plate" aria-label="Biggest family">
+        <button id="rank" data-icon="cup" class="plate" aria-label="Biggest family" aria-expanded="false">
           <span>Biggest family</span>
         </button>
         <button id="sound" data-icon="sound" class="plate" title="Mute" aria-label="Mute"></button>
@@ -52,32 +56,36 @@
         </a>
       </nav>
     </header>
-    <div class="plate" id="radar" aria-label="Vibe City districts">
-      <span>Vibe City</span>
-      <div id="quarters">
-        <canvas id="mini" width="504" height="312"></canvas>
+    <div id="hud">
+      <div id="dock">
+        <div class="plate" id="radar" aria-label="Vibe City districts">
+          <span>Vibe City</span>
+          <div id="quarters">
+            <canvas id="mini" width="504" height="312"></canvas>
+          </div>
+          <small id="totals"></small>
+        </div>
+        <div id="camera">
+          <button
+            class="plate"
+            data-icon="frame"
+            id="fit"
+            aria-label="City overview"
+            title="City overview · Space"
+          ></button>
+          <div class="plate">
+            <button id="plus" aria-label="Zoom in">+</button>
+            <button id="minus" aria-label="Zoom out">−</button>
+          </div>
+        </div>
       </div>
-      <small id="totals"></small>
+      <div id="dispatch" role="log" aria-label="City events"></div>
+      <div id="note" role="status" hidden><i data-icon="moon"></i><span></span></div>
+      <aside hidden class="plate">
+        <button id="close" title="Close · Esc" aria-label="Close">×</button>
+        <section></section>
+      </aside>
     </div>
-    <div id="dispatch" role="log" aria-label="City events"></div>
-    <div id="note" role="status" hidden><i data-icon="moon"></i><span></span></div>
-    <div id="camera">
-      <button
-        class="plate"
-        data-icon="frame"
-        id="fit"
-        aria-label="City overview"
-        title="City overview · Space"
-      ></button>
-      <div class="plate">
-        <button id="plus" aria-label="Zoom in">+</button>
-        <button id="minus" aria-label="Zoom out">−</button>
-      </div>
-    </div>
-    <aside hidden class="plate">
-      <button id="close" title="Close · Esc" aria-label="Close">×</button>
-      <section></section>
-    </aside>
     <footer>Not affiliated with any provider; logos are trademarks of their owners.</footer>
     <script src="main.js" type="module"></script>
   </body>
