@@ -70,10 +70,10 @@ export class Streets {
       if (!groups.has(group)) groups.set(group, [])
       const queue = groups.get(group)
       const car = { ...u, parked, size: unitSize(u) }
-      if (old && u.state === 'stopped') {
+      if (old && u.stoppedBucket) {
         car.curb = old.curb ?? old.phase
         car.berth = old.berth
-        if (old.state !== 'stopped') this.pending.push({ ...old })
+        if (!old.stoppedBucket) this.pending.push({ ...old })
       }
       queue.push(car)
       next.set(u.key, car)
@@ -83,7 +83,7 @@ export class Streets {
       queue.forEach((car, i) => {
         car.slot = (i + 0.33) / queue.length
         car.size *= clamp(Math.sqrt((car.family.id === 'boat' ? 10 : 15) / queue.length), 0.36, 1)
-        if (car.state === 'stopped') car.size *= 0.8
+        if (car.stoppedBucket) car.size *= 0.8
         this.locate(car, t)
       })
     }
@@ -94,7 +94,7 @@ export class Streets {
     while (this.pending.length && this.fights.length < 2) {
       const old = this.pending.shift()
       const car = this.cars.get(old.key)
-      if (car?.state !== 'stopped') continue
+      if (!car?.stoppedBucket) continue
       const f = old.family
       const [g] = neighbors(f)
         .filter((n) => n.id !== 'boat' || (f.id === 'munito' && old.dir === 2))

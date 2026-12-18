@@ -26,14 +26,14 @@ Open `http://127.0.0.1:4173/` (override with `PORT`). The first GitHub install b
 
 ### Publish your own feed
 
-The producer, provider adapters, allowlist guard, tests, Dockerfile and [feed reference](FEED.md) are vendored unchanged from [goums/starbox at `8edb0c161220e4e3a87010efe32806e14cbce002`](https://github.com/goums/starbox/tree/8edb0c161220e4e3a87010efe32806e14cbce002). Upstream help and examples still say `starbox feed`; this repo runs the producer directly:
+The v2 producer, provider adapters, allowlist guard, tests, Dockerfile and [feed reference](FEED.md) are vendored unchanged from [goums/starbox at `8efbb1a084b60dc8477e45e1f39d300d88ab7719`](https://github.com/goums/starbox/tree/8efbb1a084b60dc8477e45e1f39d300d88ab7719). Upstream help and examples still say `starbox feed`; this repo runs the producer directly:
 
 ```sh
 npx github:goums/sandbox-mafia feed --hosts
 npx github:goums/sandbox-mafia feed
 ```
 
-Run the second command in a separate terminal with at least one read-only provider key in its environment, or pass `--env /path/to/private.env`. For Groundbox, use `GROUNDBOX_API_KEY` with only `sandboxes:read` (HTTPS to `api.groundbox.dev`). Keep keys out of the browser, command line and repository. Review zone labels before making a feed public.
+Run the second command in a separate terminal with at least one read-only provider key in its environment, or pass `--env /path/to/private.env`. For Groundbox, use `GROUNDBOX_API_KEY` with only `sandboxes:read` (HTTPS to `api.groundbox.dev`). Keep keys out of the browser, command line and repository. Keep the default privacy delay for public feeds.
 
 The producer serves `/feed.json` and `/healthz` on `127.0.0.1:8787`. Open `http://127.0.0.1:4173/?local=1` to watch it instead of the public feeds. Only a locally served game honors this option.
 
@@ -46,7 +46,9 @@ docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8787:8787 -e GROUNDBOX_A
 
 ## Data and deployment
 
-The two default feeds are `https://feed.ci-router.com/feed.json` and `https://feed.stg.ci-router.com/feed.json`. The browser combines their anonymous v1 documents into one world. IDs are scoped to their producer internally, providers are resolved by string ID, and no feed identity is shown. Zone labels and source kinds come from the feed. Each endpoint has its own poll timer and last good snapshot. The browser's HTTP cache handles conditional ETag revalidation (`cache: 'no-cache'`); unchanged representations skip decoding. Missing or stale snapshots raise a warning, not fabricated activity.
+The two default feeds are `https://feed.ci-router.com/feed.json` and `https://feed.stg.ci-router.com/feed.json`. The browser combines their snapshots into one world. The bundled producer publishes only `sandbox-activity-feed/v2`. It deliberately delays changes by 0–300 seconds by default and rotates opaque IDs at least daily. Rap sheets show a memory class and approximate age or time since stopping, never a zone or exact unit timestamp. During migration the browser also reads v1, discarding zone data and converting minute timestamps to buckets at decode time.
+
+IDs are scoped to their producer internally, providers are matched by string ID, and no feed identity is shown. A unit changing from no stopped bucket to a nonzero one triggers one hit. An existing wreck stays parked as its bucket advances. An ID disappearing or changing does not trigger a hit. Each endpoint has its own poll timer and last good snapshot. The browser's HTTP cache handles conditional ETag revalidation (`cache: 'no-cache'`); unchanged representations skip decoding. Missing or stale snapshots raise a warning, not fabricated activity.
 
 From a checkout, `npm ci` installs the development tools and builds the producer in `dist-server/`. `npm run typecheck` and `npm test` check the producer and game. `npm start` serves the game. `npm run build` writes only the game to `dist/`, optionally overriding the defaults with a whitespace-separated `ACTIVITY_FEEDS` list of HTTPS URLs. Pushes to `main` run tests and deploy that static directory via GitHub Actions. The prior version is preserved on `v1-archive`.
 

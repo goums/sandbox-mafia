@@ -1,7 +1,7 @@
 import { families } from './families.js'
 import { Pen, mix } from './ink.js'
 import { unlock, sound, setMuted } from './sound.js'
-import { activity, combine, subscribe, states } from './feed.js'
+import { activity, combine, subscribe, states, timing } from './feed.js'
 import { tier, quarters } from './town.js'
 import { feeds } from './config.js'
 import { mark } from './logos.js'
@@ -190,9 +190,6 @@ function openFamily(f) {
   familySheet()
   view.locate(f)
 }
-function time(m) {
-  return m ? new Date(m * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—'
-}
 function rapSheet() {
   const car = streets.cars.get(selected)
   if (!car) return close()
@@ -203,12 +200,10 @@ function rapSheet() {
     `<div class="mug">${mark(f)}<div><h2>${f.name}</h2><small>${car.id}</small></div><canvas width="140" height="110"></canvas></div>
     <blockquote>“${quote}”</blockquote>
     <dl><dt>Status</dt><dd style="color:${signals[state]}">${stateNames[state]} · ${state}</dd>
-    <dt>vCPU</dt><dd>${car.cpu || 'Unknown'}</dd><dt>RAM</dt><dd>${car.ram ? car.ram + ' GB' : 'Unknown'}</dd>
-    <dt>Zone</dt><dd id="zone"></dd><dt>Zone source</dt><dd>${car.kind}</dd>
-    <dt>Started</dt><dd>${time(car.start)}</dd><dt>Stopped</dt><dd>${time(car.end)}</dd></dl>
+    <dt>${car.stoppedBucket ? 'Stopped' : 'Age'}</dt><dd>${timing(car)}</dd>
+    <dt>vCPU</dt><dd>${car.cpu || 'Unknown'}</dd><dt>Memory class</dt><dd>${car.ram ? car.ram + ' GB' : 'Unknown'}</dd></dl>
     ${button('district', f.place)}`,
   )
-  $('#zone').textContent = car.zone
   const p = new Pen($('.mug canvas').getContext('2d'))
   vehicle(p, car, 69, 73, 0, 2.5, state, true)
   $('#district').onclick = () => openFamily(f)
@@ -238,7 +233,7 @@ $('#help').onclick = () => {
     <p>Drag to pan, scroll or pinch to zoom. Select a minimap crest to visit its HQ, a family sign to see the roster, a vehicle for its rap sheet, or an alert to follow the action.</p>
     <p>At 0 running units the storefront goes quiet. At 1 the clubhouse opens, 3 builds the headquarters and 7 unlocks an empire with annexes.</p>
     <div class="legend">${states.map((s, i) => `<i style="color:${signals[s]}">${['▼', '↓', 'Z', '↑', '×', '!'][i]}</i><b>${stateNames[s]}</b><span>${s}</span>`).join('')}</div>
-    <p>Turf wars are for show. A stop turns a ride into a wreck until it leaves the feed. Nothing here controls a sandbox.</p>
+    <p>For privacy, changes can appear up to five minutes late. Ages are approximate. A stop turns a ride into a wreck until it leaves the feed. Nothing here controls a sandbox.</p>
     <p>Boat takes to the water at Pier 9. The speaker controls the city mix and browser voices.</p>${button('tour', 'City overview')}`,
   )
   $('#tour').onclick = () => {

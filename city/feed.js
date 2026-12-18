@@ -1,32 +1,39 @@
 import { families, byId } from './families.js'
 
 export const states = ['running', 'deploying', 'sleeping', 'stopping', 'stopped', 'error']
-export const kinds = [
-  'none',
-  'project',
-  'repo',
-  'env',
-  'run',
-  'stack',
-  'template',
-  'fleet',
-  'workspace',
-  'org',
-  'prefix',
-  'other',
-]
-const fields = ['id', 'p', 's', 'c', 'm', 'z', 'k', 'a', 'e']
-const format = 'sandbox-activity-feed/v1'
+const ages = ['under ~5 min', '~5–30 min', '~30 min–2 h', 'over ~2 h']
+const stops = ['', 'under ~5 min', '~5–15 min', '~15–30 min']
+const fields = ['id', 'p', 's', 'c', 'm', 'a', 'e']
+const legacyFields = [...fields, 'z', 'k']
+
+export function timing({ ageBucket, stoppedBucket }) {
+  return stoppedBucket ? `${stops[stoppedBucket]} ago` : (ages[ageBucket] ?? 'Unknown')
+}
+
+function legacyUnit(now, start, end, state, gb) {
+  const age = now - start
+  const since = now - end
+  return {
+    ram: !gb ? 0 : gb < 1 ? Math.max(0.5, Math.round(gb * 2) / 2) : Math.round(gb),
+    ageBucket: !start ? undefined : age < 5 ? 0 : age < 30 ? 1 : age < 120 ? 2 : 3,
+    stoppedBucket: state !== 'stopped' ? 0 : !end ? 3 : since < 5 ? 1 : since < 15 ? 2 : 3,
+  }
+}
 
 export function decode(doc, slot = 0) {
-  const { units: u, providers, zones } = doc
+  const { units: u, providers, format } = doc
+  const legacy = format === 'sandbox-activity-feed/v1'
+  const columns = legacy ? legacyFields : fields
+  const generated = Date.parse(doc.generatedAt)
   if (
-    doc.format !== format ||
+    (!legacy && format !== 'sandbox-activity-feed/v2') ||
+    !Number.isFinite(generated) ||
     !Array.isArray(providers) ||
-    !Array.isArray(zones) ||
+    (legacy && !Array.isArray(doc.zones)) ||
     !Number.isInteger(u?.n) ||
     u.n < 0 ||
-    !fields.every((k) => Array.isArray(u[k]) && u[k].length === u.n)
+    u.n > 50000 ||
+    !columns.every((k) => Array.isArray(u[k]) && u[k].length === u.n)
   )
     throw Error('Unreadable feed')
   const units = []
@@ -34,16 +41,23 @@ export function decode(doc, slot = 0) {
     const family = byId.get(providers[u.p[i]]?.id)
     if (!family) continue
     const state = states[u.s[i]],
-      zone = zones[u.z[i]],
-      kind = kinds[u.k[i]],
       id = u.id[i]
+    const a = u.a[i],
+      e = u.e[i],
+      ram = u.m[i]
     if (
+      !Number.isInteger(u.s[i]) ||
       !state ||
-      typeof zone !== 'string' ||
-      !kind ||
       typeof id !== 'string' ||
       !/^[\w-]{12}$/.test(id) ||
-      ![u.c[i], u.m[i], u.a[i], u.e[i]].every((n) => Number.isFinite(n) && n >= 0)
+      ![u.c[i], a, e].every((n) => Number.isInteger(n) && n >= 0) ||
+      u.c[i] > 4096 ||
+      !Number.isFinite(ram) ||
+      ram < 0 ||
+      ram > 65536 ||
+      (legacy &&
+        (typeof doc.zones[u.z[i]] !== 'string' || !Number.isInteger(u.k[i]) || u.k[i] < 0 || u.k[i] > 11)) ||
+      (!legacy && (a >= ages.length || e >= stops.length || (state === 'stopped') !== Boolean(e)))
     )
       throw Error('Invalid unit')
     units.push({
@@ -51,12 +65,8 @@ export function decode(doc, slot = 0) {
       id,
       family,
       state,
-      zone,
-      kind,
       cpu: u.c[i],
-      ram: u.m[i],
-      start: u.a[i],
-      end: u.e[i],
+      ...(legacy ? legacyUnit(generated / 60000, a, e, state, ram) : { ageBucket: a, stoppedBucket: e, ram }),
     })
   }
   return { units, providers }
@@ -77,7 +87,7 @@ export function combine(snapshots) {
     for (const u of snap.units) {
       units.set(u.key, u)
       const s = stats.get(u.family)
-      if (u.state === 'stopped') s.recent++
+      if (u.stoppedBucket) s.recent++
       else s.live++
       if (u.state === 'running') {
         s.running++

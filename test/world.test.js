@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decode, combine, kinds, states } from '../city/feed.js'
+import { decode, combine, states } from '../city/feed.js'
 import { demo } from '../fixtures/demo.js'
 import { byId, families, neighbors } from '../city/families.js'
 import { Streets, point, unitSize } from '../city/action.js'
@@ -21,8 +21,10 @@ test('demo documents have parallel columns and correct per-provider totals', () 
     assert.equal(w.units.size, doc.units.n)
     for (const u of w.units.values()) {
       assert.match(u.id, /^[\w-]{12}$/)
-      assert.ok(kinds.includes(u.kind) && states.includes(u.state))
-      assert.equal(u.end !== 0, u.state === 'stopped')
+      assert.ok(states.includes(u.state))
+      assert.ok([0, 1, 2, 3].includes(u.ageBucket))
+      assert.equal(u.stoppedBucket !== 0, u.state === 'stopped')
+      for (const field of ['zone', 'kind', 'start', 'end']) assert.ok(!(field in u))
     }
     for (const p of doc.providers) {
       const stats = w.stats.get(byId.get(p.id))
@@ -43,7 +45,8 @@ test('provider and zone indexes are document-local, opaque ids never alias acros
   assert.equal(stats.get(byId.get('boat')).running, 2)
   assert.equal(stats.get(byId.get('boat')).cpu, 11)
   assert.equal(stats.get(byId.get('boat')).status, 'ok')
-  assert.equal([...units.values()][2].zone, 'ci run')
+  assert.equal([...units.values()][2].family.id, 'boat')
+  assert.ok(!JSON.stringify([...units.values()]).includes('ci run'))
   assert.equal(stats.get(byId.get('munito')).cpu, 2)
   b.units.k.pop()
   assert.throws(() => decode(b))
