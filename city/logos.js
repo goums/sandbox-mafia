@@ -25,5 +25,5 @@ document.addEventListener(
 
 export function mark(f) {
   const [url, bg] = marks[f.id]
-  return `<i class="mark" style="background:${bg}"><img src="${url}" referrerpolicy="no-referrer" alt="${f.name.slice(0, 1)}"></i>`
+  return `<i class="mark" style="background:${bg};color-scheme:only light"><img src="${url}" referrerpolicy="no-referrer" alt="${f.name.slice(0, 1)}"></i>`
 }
